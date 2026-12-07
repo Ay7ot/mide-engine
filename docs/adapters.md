@@ -80,8 +80,9 @@ tool-name mapping note.
   `permissions: {"mcp:<server>": {"*": "deny", "<tool>": "allow"}}`. The `"*"`
   default must be `"deny"`; the loader rejects anything else. Tool effects must
   be `allow` or `deny`; `ask` is rejected. Server and tool names are literal
-  lowercase letters, digits, `_`, `-` and `.`; server names may start with a
-  digit, tool names start with a letter; wildcards and `:` are rejected. OpenCode
+  lowercase letters, digits, `_` and `-`; server names may also contain `.` and
+  may start with a digit; tool names start with a letter; wildcards and `:` are
+  rejected. OpenCode
   renders `<server>_*` and `<server>_<tool>` actions (V1 map keys, V2 ordered
   rules). Claude Code gets a `PreToolUse` hook on `mcp__.*` with an allowlist.
   Add one map per MCP server a read-only agent can see. The current read-only

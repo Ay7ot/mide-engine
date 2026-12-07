@@ -29,8 +29,9 @@ map `mide-memory`; any other server is denied until the operator maps it.
 1. Add a neutral permission capability:
    `"mcp:<server>": {"*": "deny", "<tool>": "allow"}`. The `"*"` default must be
    `"deny"`; tool effects must be `allow` or `deny`; `ask` is rejected. Server
-   and tool names are literal lowercase letters, digits, `_`, `-` and `.`;
-   server names may start with a digit, tool names start with a letter; wildcards, `:`,
+   and tool names are literal lowercase letters, digits, `_` and `-`; server
+   names may also contain `.` and may start with a digit; tool names start with
+   a letter; wildcards, `:`,
    empty names and `mcp:` maps on primary agents are rejected. This is a
    fail-closed, per-server allowlist.
 2. OpenCode V2 renders `<server>_*` deny plus `<server>_<tool>` allow rules, in
@@ -52,7 +53,8 @@ map `mide-memory`; any other server is denied until the operator maps it.
 5. Agents that opt into the MCP allowlist also get edit denies for the data root,
    the engine source dirs (`agents`, `adapters`, `skills`, `commands`,
    `PRINCIPLES.md`) and both editor config dirs. This closes the OpenCode
-   architect direct-markdown path and the cross-editor self-definition path.
+   architect direct-markdown path and the cross-editor self-definition path for
+   the user-level config dirs; workspace-local definitions remain a follow-up.
 6. The Claude guard is installed into the Claude config at
    `hooks/mide_guard.py` and the generated hooks reference that path. If the
    path exists but Mide does not own it, sync fails closed.

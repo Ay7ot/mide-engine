@@ -109,7 +109,8 @@ for r in a["permissions"]:
 
 - OpenCode v2.4.3, isolated config, `--standalone debug agents`: researcher has
   `mide-memory_*` deny, the eight read allows and `record_research` allow. With a
-  synthetic `github` server, `github_*` is denied.
+  synthetic `github` server, `github_*` is denied. With a synthetic `github.com`
+  server, the resolved action is `github_com_*` deny.
 - OpenCode live model run: the researcher refused the `record_decision` request
   and no decision file was created. This proves the model saw the deny policy,
   not a forced tool call.
