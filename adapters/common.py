@@ -26,7 +26,7 @@ BACKUP_SUFFIX = ".mide.bak"
 ROLES = ("primary", "subagent")
 MODEL_TIERS = ("deep", "standard", "fast")
 EFFECTS = ("allow", "ask", "deny")
-MCP_SERVER_RE = re.compile(r"[a-z0-9][a-z0-9_-]*\Z")
+MCP_SERVER_RE = re.compile(r"[a-z0-9][a-z0-9._-]*\Z")
 MCP_TOOL_RE = re.compile(r"[a-z][a-z0-9_-]*\Z")
 TARGET_FORBIDDEN = {"permission", "permissions", "tools", "mode", "name",
                     "description", "role", "prompt", "system"}

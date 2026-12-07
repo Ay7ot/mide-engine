@@ -107,8 +107,9 @@ def permission_rules(permissions, v2, mcp_servers=(), protect=()):
             if cap.startswith("mcp:"):
                 server = cap.split(":", 1)[1]
                 items = mcp_rule(server, rule)
-                rules.append({"action": f"{server}_*", "resource": "*", "effect": "deny"})
-                rules.extend({"action": f"{server}_{tool}", "resource": "*", "effect": eff}
+                action_server = mcp_action(server)
+                rules.append({"action": f"{action_server}_*", "resource": "*", "effect": "deny"})
+                rules.extend({"action": f"{action_server}_{tool}", "resource": "*", "effect": eff}
                              for tool, eff in items)
                 continue
             action = V2_ACTIONS.get(cap, cap)
@@ -147,9 +148,10 @@ def permission_rules(permissions, v2, mcp_servers=(), protect=()):
         if cap.startswith("mcp:"):
             server = cap.split(":", 1)[1]
             items = mcp_rule(server, rule)
-            out[f"{server}_*"] = "deny"
+            action_server = mcp_action(server)
+            out[f"{action_server}_*"] = "deny"
             for tool, eff in items:
-                out[f"{server}_{tool}"] = eff
+                out[f"{action_server}_{tool}"] = eff
             continue
         if cap == "read" and isinstance(rule, str):
             out[cap] = {"*": rule, **dict(env_policy(permissions))} if env_policy(permissions) else rule

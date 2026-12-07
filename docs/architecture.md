@@ -162,9 +162,9 @@ reviewer still judges evidence rather than a summary.
   The researcher keeps `record_research`; the architect keeps `record_decision`.
   An agent with any `mcp:` map also denies every configured server it did not
   map. OpenCode regenerates those denies at sync; Claude uses one `mcp__.*` hook.
-  Agents with an `mcp:` map also get edit denies for the data root and engine
-  source dirs. The Claude guard is installed under the Claude config, not the
-  engine path.
+  Agents with an `mcp:` map also get edit denies for the data root, engine
+  source dirs and both editor config dirs. The Claude guard is installed under
+  the Claude config, not the engine path.
 - Privileged operations (prod deploy, destructive migrations, irreversible data
   ops) require explicit human approval.
 - The data repo is expected to be private; treat it as sensitive by default.

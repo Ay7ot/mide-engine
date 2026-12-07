@@ -438,8 +438,9 @@ def sync(ctx, source):
                 + ", ".join(present))
     # Markdown-only editors (architect) must not rewrite agent definitions, the
     # adapters, or anything imported into every session (PRINCIPLES.md, data/).
+    opencode_dir = Path(ctx.env.get("XDG_CONFIG_HOME") or (ctx.home / ".config")) / "opencode"
     protect = [cdir, engine / "adapters", engine / "agents", engine / "skills", engine / "commands",
-               engine / "PRINCIPLES.md", ctx.data]
+               engine / "PRINCIPLES.md", ctx.data, opencode_dir]
     w = Writer(cdir, NAME)
     agents, commands = [], []
     guard_dest = cdir / "hooks" / "mide_guard.py"

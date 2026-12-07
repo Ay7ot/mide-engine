@@ -32,6 +32,7 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 export HOME="$TMP/home"
 unset CLAUDE_CONFIG_DIR
+unset XDG_CONFIG_HOME
 # Hermetic: never pick up a real `claude` CLI from PATH.
 export PATH="$TMP/bin:$PATH"; mkdir -p "$TMP/bin"
 printf '#!/bin/sh\nexit 127\n' > "$TMP/bin/claude"; chmod +x "$TMP/bin/claude"
@@ -78,6 +79,7 @@ expect_missing "builder has no guard" "mide_guard" "$builder"
 
 architect="$(cat "$C/agents/architect.md")"
 expect_contains "architect edits limited to markdown" "edit --allow '*.md'" "$architect"
+expect_contains "architect protects OpenCode config" "--protect $HOME/.config/opencode" "$architect"
 reviewer="$(cat "$C/agents/reviewer.md")"
 expect_contains "reviewer cannot edit" "disallowedTools: Edit, Write, NotebookEdit" "$reviewer"
 expect_contains "reviewer bash guarded" "mide_guard.py bash --allow 'git diff *'" "$reviewer"

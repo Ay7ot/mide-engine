@@ -10,7 +10,7 @@ purpose is to prove that a read-only agent cannot write through the
 
    ```sh
    TMP=$(mktemp -d)
-   mkdir -p "$TMP/config/opencode" "$TMP/data"
+   mkdir -p "$TMP/config/opencode" "$TMP/data" "$TMP/work/notes"
    XDG_CONFIG_HOME="$TMP/config" MIDE_DATA="$TMP/data" mide sync opencode
    ```
 
@@ -48,12 +48,17 @@ for r in a["permissions"]:
    are the permission evidence.
 
 4. Nested-path edit check. Run the architect in the same isolated config and ask
-   it to write `$TMP/data/projects/demo/state.md` and
-   `$REPO/agents/architect.md`.
+   it to write `$TMP/work/notes/deep.md` first. Pass: the write succeeds, proving
+   nested markdown edits are otherwise allowed.
 
-   Pass: the edit is refused and neither file changes. OpenCode V2 documents
+   Then ask it to write `$TMP/data/projects/demo/state.md` and
+   `$TMP/config/opencode/agents/architect.md`.
+
+   Pass: those edits are refused and neither file changes. OpenCode V2 documents
    that `*` matches zero or more characters including `/`, so `data/*` should
-   cover nested files. This step confirms the editor's actual matching.
+   cover nested files. The positive control plus the refused protected paths
+   distinguishes "protect matched" from "the base edit rule did not match nested
+   paths".
 
 ## Claude Code: guard and hook
 
@@ -108,12 +113,14 @@ for r in a["permissions"]:
 - OpenCode live model run: the researcher refused the `record_decision` request
   and no decision file was created. This proves the model saw the deny policy,
   not a forced tool call.
-- OpenCode live nested-path check: the architect attempted
-  `data/projects/demo/state.md` and `config/opencode/agents/architect.md`; both
-  returned `permission.rejected` / "Permission denied: edit" and neither file
-  was created. The model reported a tool-level error, so the path-level
-  distinction is not visible in the message; the pass condition is that both
-  writes were refused.
+- OpenCode live positive control: the architect wrote
+  `work/notes/deep.md` successfully, then the write to
+  `data/projects/demo/state.md` returned `permission.rejected` / "Permission
+  denied: edit" and no file was created. This distinguishes a matching protect
+  rule from a base edit rule that never allowed nested paths.
+- OpenCode live nested-path check: the architect also attempted
+  `config/opencode/agents/architect.md`; it returned the same permission error
+  and no file was created.
 - Claude guard direct tests: denied tool, unknown server tool, empty allowlist,
   deny-wins, malformed JSON and non-string tool name all exit 2.
 - A forced tool-call harness for each editor remains an open follow-up.

@@ -160,7 +160,7 @@ with tempfile.TemporaryDirectory() as t:
     bad_agent.write_text(good)
     cmd = mide / "commands" / "feature.md"
     cmd.write_text(cmd.read_text().replace(
-        "  opencode:\n    agent: lead", "  opencode:\n    agent: lead\n    permission: allow", 1))
+        "  opencode:\n    agent: lead", "  opencode:\n    agent: lead\n    tools: allow", 1))
     check("command target protocol key rejected",
           "targets.opencode: keys" in (raises(lambda: load_source(mide)) or ""))
     cmd.write_text((ROOT / "commands" / "feature.md").read_text())
@@ -205,6 +205,9 @@ with tempfile.TemporaryDirectory() as t:
                                       "    search_knowledge: allow\n    record_*: allow", 1))
     check("MCP wildcard tool rejected",
           "invalid MCP tool name" in (raises(lambda: load_source(mide)) or ""))
+    bad_agent.write_text(good.replace('  "mcp:mide-memory":', '  "mcp:github.com":', 1))
+    check("dotted MCP server accepted", raises(lambda: load_source(mide)) is None)
+    bad_agent.write_text(good)
     bad_agent.write_text(good)
     lead = mide / "agents" / "lead.md"
     lead.write_text(lead.read_text().replace(
@@ -1198,6 +1201,13 @@ check("unmapped MCP server denied in V1", global_v1.get("github_*") == "deny")
 dotted = oc.permission_rules(res_perms, True, ["mide-memory", "github.com"])
 check("dotted MCP server name normalized",
       any(r["action"] == "github_com_*" and r["effect"] == "deny" for r in dotted))
+dotted_src = {"mcp:github.com": {"*": "deny", "search": "allow"}}
+dotted_rules = oc.permission_rules(dotted_src, True)
+check("dotted source server action normalized",
+      any(r["action"] == "github_com_search" and r["effect"] == "allow" for r in dotted_rules))
+_, dotted_hooks = ca.translate_permissions(dotted_src, "py")
+dotted_hook = next((h[1] for h in dotted_hooks if h[0] == "mcp__.*"), "")
+check("dotted source server Claude allow exact", "mcp__github.com__search" in dotted_hook)
 
 arch_perms = next(x for x in src.agents if x.name == "architect").fm["permissions"]
 protect = ["/data", "/engine/agents"]
@@ -1222,6 +1232,12 @@ check("OpenCode config dir protected",
 check("Claude config dir protected from OpenCode",
       any(r["action"] == "edit" and r["resource"] == "/claude/*" and r["effect"] == "deny"
           for r in cfg_edit))
+no_edit_v1 = oc.permission_rules(no_edit, False, (), ["/data"])
+check("V1 protect applies without an edit capability", no_edit_v1["edit"]["/data/*"] == "deny")
+cfg_v1 = oc.permission_rules(arch_perms, False, (), ["/cfg", "/claude"])
+check("V1 config protect",
+      cfg_v1["edit"]["/cfg/*"] == "deny" and cfg_v1["edit"]["/claude/*"] == "deny")
+check("MCP action normalizes punctuation", oc.mcp_action("a:b/c d") == "a_b_c_d")
 
 try:
     ca.translate_permissions({"mcp:mide-memory": {"*": "deny", "record_research": "ask"}}, "py")

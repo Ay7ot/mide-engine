@@ -29,8 +29,8 @@ map `mide-memory`; any other server is denied until the operator maps it.
 1. Add a neutral permission capability:
    `"mcp:<server>": {"*": "deny", "<tool>": "allow"}`. The `"*"` default must be
    `"deny"`; tool effects must be `allow` or `deny`; `ask` is rejected. Server
-   and tool names are literal lowercase letters, digits, `_` and `-`; server
-   names may start with a digit, tool names start with a letter; wildcards, `:`,
+   and tool names are literal lowercase letters, digits, `_`, `-` and `.`;
+   server names may start with a digit, tool names start with a letter; wildcards, `:`,
    empty names and `mcp:` maps on primary agents are rejected. This is a
    fail-closed, per-server allowlist.
 2. OpenCode V2 renders `<server>_*` deny plus `<server>_<tool>` allow rules, in
@@ -49,9 +49,10 @@ map `mide-memory`; any other server is denied until the operator maps it.
    map. OpenCode adds `<server>_*` deny for each configured server; Claude's
    `mcp__.*` hook covers every server. Re-run `mide sync` after adding a server
    so OpenCode regenerates the configured-server denies.
-5. Agents that opt into the MCP allowlist also get edit denies for the data root
-   and the engine source dirs (`agents`, `adapters`, `skills`, `commands`,
-   `PRINCIPLES.md`). This closes the OpenCode architect direct-markdown path.
+5. Agents that opt into the MCP allowlist also get edit denies for the data root,
+   the engine source dirs (`agents`, `adapters`, `skills`, `commands`,
+   `PRINCIPLES.md`) and both editor config dirs. This closes the OpenCode
+   architect direct-markdown path and the cross-editor self-definition path.
 6. The Claude guard is installed into the Claude config at
    `hooks/mide_guard.py` and the generated hooks reference that path. If the
    path exists but Mide does not own it, sync fails closed.
@@ -88,7 +89,8 @@ map `mide-memory`; any other server is denied until the operator maps it.
 - The lead and builder keep full MCP access because they own state and task
   updates.
 - Agents that opt into the MCP allowlist also lose direct edit access to the
-  Mide data root and engine source dirs in OpenCode.
+  Mide data root, engine source dirs and both editor config dirs in both
+  editors.
 - The neutral source gains one capability syntax. Both supported editors express
   it; any future editor adapter must either translate it or fail closed.
 - The Claude guard gains a third mode, an installed copy under the Claude config,
@@ -109,6 +111,14 @@ map `mide-memory`; any other server is denied until the operator maps it.
 - A forced tool-call harness in each editor is still open. The manual runbook is
   `docs/runbooks/mcp-boundary-live-test.md`; it records the resolved rules, a
   model refusal and the guard tests. The model refusal is not a forced call.
+- Workspace-local agent definitions (`.claude/agents`, `.opencode/agent`) are not
+  in the protect lists. Confirm the editors' precedence or extend the protect
+  paths per workspace.
+- `targets.<editor>` is a denylist in front of the editor frontmatter merge.
+  Extend `TARGET_FORBIDDEN` when the editor adds an agent key.
+- The tester's shell can overwrite the installed Claude guard. That is
+  consistent with its existing shell access, but the guard is in its shell
+  scope; name it when reviewing tester trust.
 
 ## Verification
 

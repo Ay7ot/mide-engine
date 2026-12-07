@@ -80,8 +80,8 @@ tool-name mapping note.
   `permissions: {"mcp:<server>": {"*": "deny", "<tool>": "allow"}}`. The `"*"`
   default must be `"deny"`; the loader rejects anything else. Tool effects must
   be `allow` or `deny`; `ask` is rejected. Server and tool names are literal
-  lowercase letters, digits, `_` and `-`; server names may start with a digit,
-  tool names start with a letter; wildcards and `:` are rejected. OpenCode
+  lowercase letters, digits, `_`, `-` and `.`; server names may start with a
+  digit, tool names start with a letter; wildcards and `:` are rejected. OpenCode
   renders `<server>_*` and `<server>_<tool>` actions (V1 map keys, V2 ordered
   rules). Claude Code gets a `PreToolUse` hook on `mcp__.*` with an allowlist.
   Add one map per MCP server a read-only agent can see. The current read-only
@@ -90,7 +90,8 @@ tool-name mapping note.
   tools only. An agent with any `mcp:` map also denies every configured server
   it did not map. OpenCode regenerates those denies at sync, so re-run
   `mide sync` after adding a server; Claude uses one `mcp__.*` hook. Agents with
-  an `mcp:` map also get edit denies for the data root and engine source dirs.
+  an `mcp:` map also get edit denies for the data root, engine source dirs and
+  both editor config dirs.
   `mcp:` maps are rejected on primary agents because Claude output styles do not
   run subagent hooks. Claude installs the guard at `hooks/mide_guard.py` and
   points the generated hooks there.
