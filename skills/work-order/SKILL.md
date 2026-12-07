@@ -10,9 +10,9 @@ metadata:
 - Delegating implementation, testing or review to a subagent.
 - Writing a plan task that someone else will execute.
 - A change touches a user flow, a query, a status, a date, a count or a money path and the brief is still a sentence.
-- A change adds or changes a runtime component, external dependency, cache, queue, background job, data store, public API or cross-service call.
+- A change adds, removes or changes a runtime component, external or internal dependency, cache, queue, background job, data store, public API or cross-service call.
 
-A work order is not a summary. It is the contract the builder implements and the reviewer checks. It is ready to build only when every row has a value or `n/a` with a reason, and every triggered system design row has a failure mode, signal, owner and rollback.
+A work order is not a summary. It is the contract the builder implements and the reviewer checks. It is ready to build only when every row has a value or `n/a` with a reason, and every triggered system design row has the failure it removes, the failure it introduces, the signal, the owner and the rollback.
 
 ## The contract
 | Row | What to write |
@@ -27,7 +27,7 @@ A work order is not a summary. It is the contract the builder implements and the
 | **Time** | Every date comparison, date-only vs timestamp, local vs UTC, day/month boundary, DST, preset and clamp. |
 | **Copy truth** | Every user-facing promise against the code path that actually runs. |
 | **Money and concurrency** | Every event ordering, retry, double submit, webhook delay, partial failure and idempotency key. |
-| **System design** | Every runtime component the change adds, removes or touches. Run the `system-design-review` component table. For each present component: failure removed, failure introduced, signal, owner and rollback. For each absent component: why it is safe to omit, and the limit that would make it necessary. |
+| **System design** | Every runtime component the change adds, removes or changes. Run the `system-design-review` component table. For each present component: failure removed, failure introduced, signal, owner and rollback. For each absent component: why it is safe to omit, and the limit that would make it necessary. |
 | **Acceptance tests** | The behavioral test for each risky row. A source-pin test is not enough for logic, money, time, state or copy. |
 | **Verification** | The exact commands for tests, typecheck, lint and build, plus what cannot run here. |
 | **Definition of done** | Every contract row proven or marked as a gap. The flow run end to end, or the gap stated. |
@@ -42,6 +42,7 @@ For a triggered change, fill the block even when the feature is small:
 - **Resilience:** retries, backoff, retry budget, circuit breaker, partial failure, fallback.
 - **Operations:** health and readiness, observability signals, rollback.
 - **Component check:** the `system-design-review` table, with present/absent/n/a and the reason.
+- **Top risks:** the top three failure risks and the decisions required.
 
 ## Template
 ```
@@ -62,6 +63,7 @@ System design:
   Resilience:
   Operations:
   Component check:
+  Top risks:
 Acceptance tests:
 Verification:
 Definition of done:
@@ -84,7 +86,8 @@ The builder infers implementation details from the repo, docs and tests. It retu
 - [ ] State matrix, optional-field matrix, data map, cardinality, time and copy truth
 - [ ] Money and concurrency rows, or `n/a`
 - [ ] System design block, or `n/a` with the reason (trigger: new runtime component, dependency, cache, queue, background job, data store, public API or cross-service call)
-- [ ] Component check: present rows have a failure mode, signal, owner and rollback; absent rows have a reason
+- [ ] Component check: present rows have failure removed, failure introduced, signal, owner and rollback; absent rows have a reason
+- [ ] Top three risks and the decisions required are written down
 - [ ] Behavioral acceptance test per risky row
 - [ ] Verification commands and definition of done
 - [ ] Stop conditions limited to real decisions

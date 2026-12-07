@@ -13,7 +13,7 @@ metadata:
 ## Rules
 - Tasks small enough for independent implementation and verification when practical.
 - Each task uses the `work-order` skill's contract: goal, non-goals, surfaces, states, optional fields, data, cardinality, time, copy truth, money/concurrency, system design, acceptance tests, verification and definition of done.
-- A task that adds or changes a runtime component, dependency, cache, queue, background job, data store, public API or cross-service call carries the system design block. De-risk the failure path early.
+- A task that adds, removes or changes a runtime component, external or internal dependency, cache, queue, background job, data store, public API or cross-service call carries the system design block. De-risk the failure path early.
 - Explicit dependencies between tasks; no silent coupling.
 - Acceptance criteria per task, verifiable deterministically (tests, typecheck, lint, build).
 - Phases ordered by dependency and risk; de-risk early (build the risky/thin slice first).

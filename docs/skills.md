@@ -27,7 +27,7 @@ each editor (`mide sync`). Descriptions below are the trigger lines agents see.
 | `security-review` | Review code, configs, and dependencies for security weaknesses. Use before merge when changes touch auth, payments, data, webhooks, secrets, or inf... |
 | `simplify` | Tidy a finished, passing change so reviewers see the smallest clear version of it, without changing what it does. Not a bug hunt and not a redesign... |
 | `skill-authoring` | adding a new skill, changing a skill's scope, or when a skill is being ignored or loaded for the wrong tasks |
-| `system-design-review` | a change adds or changes a runtime component, dependency, cache, queue, background job, data store, public API or cross-service call, or a work order needs its system design block |
+| `system-design-review` | a change adds, removes or changes a runtime component, external or internal dependency, cache, queue, background job, data store, public API or cross-service call, or a work order needs its system design block |
 | `technical-research` | investigating unfamiliar technology, evaluating a tool, comparing approaches, or writing a research report |
 | `testing` | creating tests, running the suite, verifying acceptance criteria, or confirming a change works end to end |
 | `agent-instructions` | asked to check, audit, update or fix AGENTS.md, or when project context has gone stale |

@@ -41,7 +41,7 @@ Before running anything, list the rows that can fail:
 - every join, dedupe and count
 - every user-facing promise against the code path that runs (copy truth)
 - every event ordering, retry, double submit and partial failure
-- every runtime component the change adds or touches: cache, queue, retry, health check, rate limit, dependency timeout and observability signal
+- every runtime component the change adds, removes or changes: cache, queue, retry, health check, rate limit, dependency timeout and observability signal
 - every entry point that reaches the changed surface
 
 For each row, name the check that proves it. A row with no check is a coverage gap you must report.
@@ -51,7 +51,7 @@ For each row, name the check that proves it. A row with no check is a coverage g
 - Test behavior, not source text. A source-pin test (regex or `readFileSync` over a source file) is not evidence for logic, money, time, state or copy. Use it only for wiring and security invariants, and say so.
 - Attempt the risky paths from the matrix: boundaries, empty and invalid input, concurrency, failure injection, migrations, idempotency, timezones, unicode.
 - For UI, drive the real flow and check the state matrix, not just the happy path. For money, exercise the double submit and the webhook delay.
-- For a change that adds a runtime component or dependency, attempt the failure path: stale cache, duplicate queue delivery, retry storm, health check lie, dependency timeout, partial failure. If the work order has no system design row, report it as a coverage gap.
+- For a change that adds, removes or changes a runtime component or dependency, attempt the failure path: stale cache, duplicate queue delivery, retry storm, health check lie, dependency timeout, partial failure. If the work order has no system design row, report it as a coverage gap.
 - You may add tests and fix test-only issues. Do not change production behaviour.
 - Prove the environment is safe before running anything against real data or an outbound service. If you cannot, stop and report.
 - If a required verification cannot run (missing command, env, credentials), say so explicitly rather than guessing.

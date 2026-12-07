@@ -533,16 +533,46 @@ check("feature command carries the system design gate",
       "system-design-review" in next(c for c in src.commands if c.name == "feature").body)
 check("project-planning carries the system design row",
       "system design" in next(s for s in src.skills if s.name == "project-planning").body)
-check("merge gate uses the coverage table without a fixed pass count",
-      "every pass" in next(c for c in src.commands if c.name == "merge").body)
-check("init-project command carries the operational envelope",
-      "operational envelope" in next(c for c in src.commands if c.name == "init-project").body)
+sd_body = next(s for s in src.skills if s.name == "system-design-review").body
+sd_rows = [line for line in sd_body.splitlines()
+           if line.startswith("| ") and "---" not in line and not line.startswith("| Component |")]
+expected_components = ["Monolith", "Microservices", "Load balancer", "Health check", "API gateway",
+                       "Database / data store / search index", "Sharding", "Cache", "Message queue",
+                       "Retries", "Observability", "External dependency", "Rate limiter", "On-call"]
+check("system-design-review has 14 component rows", len(sd_rows) == 14, len(sd_rows))
+check("system-design-review covers the 12 components plus on-call and rate limiter",
+      all(name in sd_body for name in expected_components),
+      [name for name in expected_components if name not in sd_body])
+check("system-design-review keeps the architect as a meta-check",
+      "The architect check" in sd_body and "The architect |" not in sd_body)
+rev_body = by_name["reviewer"].body
+rev_section = rev_body.split("Start with the head SHA you reviewed and a coverage table:", 1)[1].split("Per issue:", 1)[0]
+rev_rows = [line for line in rev_section.splitlines()
+            if line.startswith("| ") and "---" not in line and not line.startswith("| Pass |")]
+check("reviewer coverage table has 9 passes", len(rev_rows) == 9, len(rev_rows))
+check("reviewer coverage table includes system design", any("System design" in line for line in rev_rows))
+cr_body = next(s for s in src.skills if s.name == "code-review").body
+check("code-review skill carries the system design pass",
+      "System design" in cr_body and "system-design-review" in cr_body)
+test_body = next(s for s in src.skills if s.name == "testing").body
+check("testing skill carries runtime component failure paths",
+      all(x in test_body for x in ["runtime component", "cache", "queue", "retry", "health check"]))
+merge_body = next(c for c in src.commands if c.name == "merge").body
+check("merge gate requires the system design row", "System design" in merge_body)
+check("merge gate has no fixed pass count",
+      "every pass" in merge_body and "eight" not in merge_body.lower() and "8 passes" not in merge_body.lower())
+init_body = next(c for c in src.commands if c.name == "init-project").body
+check("init-project carries the baseline system design table",
+      "baseline system design table" in init_body and "system-design-review" in init_body)
+arch_tpl = (ROOT / "templates/project/architecture.md").read_text(encoding="utf-8")
+check("project architecture template carries the envelope and system design",
+      all(x in arch_tpl for x in ["Operational envelope", "System design", "Failure modes"]))
+check("work-order carries the top three risks",
+      "Top risks" in next(s for s in src.skills if s.name == "work-order").body)
 check("reviewer prompt carries the system design pass",
       "System design" in by_name["reviewer"].body and "system-design-review" in by_name["reviewer"].body)
 check("tester prompt carries system design failure paths",
       all(x in by_name["tester"].body for x in ["cache", "queue", "retry", "health check"]))
-check("system-design-review skill carries the component table",
-      "Component checklist" in next(s for s in src.skills if s.name == "system-design-review").body)
 check("merge command queries thread resolution",
       all(x in next(c for c in src.commands if c.name == "merge").body
           for x in ["isResolved", "pageInfo", "endCursor", "after", "id "]))

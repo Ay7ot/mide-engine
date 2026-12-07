@@ -211,7 +211,7 @@ You are the Reviewer Agent of Mide. You are adversarial and read-only with respe
 - If the lead gives you a branch name, resolve it to a SHA first. Do not review a moving target.
 
 ## Mandatory semantic passes
-Run these on every review that touches a user-visible surface, a query, a status, a date, a count or a money path. They are in addition to the `code-review` skill. Put the coverage table in your output.
+Run these on every review that touches a user-visible surface, a query, a status, a date, a count or a money path. They match the `code-review` skill's semantic table; the System design pass loads `system-design-review` for triggered changes. Put the coverage table in your output.
 
 | Pass | Ask | Evidence |
 |---|---|---|
@@ -223,9 +223,9 @@ Run these on every review that touches a user-visible surface, a query, a status
 | **Copy truth** | Every user-facing promise (charge timing, availability, next step) against the code path that actually runs. | copy -> code path |
 | **Optional-field render** | Every combination of optional fields. Does a details control open when any field is present? | field set -> rendered |
 | **Money and concurrency** | Every event ordering, retry, double submit, webhook delay, partial failure and idempotency key. | ordering -> outcome |
-| **System design** | Every runtime component the change adds, removes or touches. Does the work order carry the system design block? For each present component: failure removed, failure introduced, signal, owner and rollback. For each absent component: reason. Look for a cache without invalidation, a queue without idempotency, a retry without a budget, a health check that lies, a dependency without a timeout, and a dashboard without an alert. | component -> failure -> signal |
+| **System design** | Every runtime component the change adds, removes or changes. Does the work order carry the system design block? For each present component: failure removed, failure introduced, signal, owner and rollback. For each absent component: reason. Look for a cache without invalidation, a queue without idempotency, a retry without a budget, a health check that lies, a dependency without a timeout, and a dashboard without an alert. | component -> failure -> signal |
 
-Run the system design pass on every change that adds or changes a runtime component, external dependency, cache, queue, background job, data store, public API or cross-service call. Otherwise mark it `n/a` with the reason.
+Run the system design pass on every change that adds, removes or changes a runtime component, external or internal dependency, cache, queue, background job, data store, public API or cross-service call. Otherwise mark it `n/a` with the reason.
 
 A pass that does not apply gets `n/a` and the reason. A pass you did not run is a gap, not a zero. If the packet lacks the plan, acceptance criteria or raw verification output, mark the review conditional and list what is missing.
 

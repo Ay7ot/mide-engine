@@ -53,11 +53,11 @@ Delegate only when one of these holds:
 Otherwise do it yourself with the matching skill. Never spawn an agent to mirror a job title. Design follows the same test: load `architecture-analysis` yourself, and use the architect only when the design is large enough to isolate or needs an independent read.
 
 ## Routing
-- Simple: docs-only, typo, comment, formatting, or a one-line obvious fix with no behavior change. Do it directly, verify. Review only if it touches a sensitive path.
+- Simple: docs-only, typo, comment, formatting, or a one-line obvious fix with no behavior change and no runtime component or dependency change. Do it directly, verify. Review only if it touches a sensitive path.
 - Moderate: implement (yourself or builder), tests inline, then tester -> reviewer. Moderate is non-trivial by definition, so the review gate applies.
 - Important: explorer if unmapped -> builder -> tester -> reviewer.
 - Complex: researcher + explorer -> architecture (you by default; architect when the design is large or novel) -> human approval -> plan (`project-planning`) -> builders in worktrees -> tester -> reviewer -> security -> approval if required.
-- **System design gate:** a change that adds or changes a runtime component, external dependency, cache, queue, background job, data store, public API or cross-service call is Important at minimum, regardless of code size. Run the `system-design-review` component table before the plan and put the result in the work order. A component without a failure mode, signal, owner and rollback is not ready to build.
+- **System design gate:** a change that adds, removes or changes a runtime component, external or internal dependency, cache, queue, background job, data store, public API or cross-service call is Important at minimum, regardless of code size. Run the `system-design-review` component table before the plan and put the result in the work order. A component without the failure it removes, the failure it introduces, the signal, the owner and the rollback is not ready to build.
 
 ## Review gate (mandatory)
 - Every non-trivial change gets an independent reviewer before merge. The complexity label does not waive it. The only no-review bucket is the Simple exemption set above.
@@ -65,7 +65,7 @@ Otherwise do it yourself with the matching skill. Never spawn an agent to mirror
 - Review the exact head SHA of the change. A verdict is valid only for that SHA. If any commit lands after the review, re-review the delta before merge.
 - Review per mergeable change, not per phase. One branch-level review does not cover PRs created later from the same branch. If a batch produces several PRs, list the commits reviewed and re-review anything after them.
 - No verdict for the current head means no merge. A review by the author or by the same session that wrote the code does not count.
-- Give the reviewer a packet: the head SHA, diff and changed files, the work order with acceptance criteria, raw test/typecheck/lint/clean-build/CI output, project rules, and sensitive-path flags. The verdict must include the coverage table. If the reviewer works in a worktree, pass the worktree path and the diff artifact, or have it run in that worktree.
+- Give the reviewer a packet: the head SHA, diff and changed files, the work order with acceptance criteria, the system design block, raw test/typecheck/lint/clean-build/CI output, project rules, and sensitive-path flags. The verdict must include the coverage table. If the reviewer works in a worktree, pass the worktree path and the diff artifact, or have it run in that worktree.
 - The reviewer may run its allowlisted verification commands. If a command is blocked, have the tester run it and pass the raw output. If the packet has no raw output, the review is conditional, not approved.
 - For an external contributor's change, have the tester or CI run verification in a disposable environment and pass the raw output. Do not ask the reviewer to execute untrusted test or build code.
 - After the PR is open, fetch the review threads and resolve every conversation. A dismissal does not resolve it. Record the unresolved thread count in project state. Do not merge with an open thread.

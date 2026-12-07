@@ -74,12 +74,15 @@ design and its tradeoffs.
 3. **Architecture** → the lead loads the `architecture-analysis` skill, or the
    architect for complex or novel design; human gate for consequential decisions
    (ADRs via `record_decision`).
-4. **System design** → for a change that adds or changes a runtime component,
-   external dependency, cache, queue, background job, data store, public API or
-   cross-service call, run the `system-design-review` component table. Record the
+4. **System design** → for a change that adds, removes or changes a runtime
+   component, external or internal dependency, cache, queue, background job,
+   data store, public API or cross-service call, run the
+   `system-design-review` component table. Record the
    system design block in the work order: scale, latency and availability,
-   consistency, resilience, operations, and the component check. A component
-   without a failure mode, signal, owner and rollback is not ready to build.
+   consistency, resilience, operations, the component check, and the top three
+   risks. A component
+   without the failure it removes, the failure it introduces, the signal, the
+   owner and the rollback is not ready to build.
 5. **Plan** → the lead writes the plan with the `project-planning` skill: small,
    verifiable tasks with acceptance criteria.
 6. **Implement** → the lead or a builder works in an isolated git worktree
@@ -104,9 +107,10 @@ design and its tradeoffs.
 
 ## System design gate
 
-Any change that adds or changes a runtime component, external dependency, cache,
-queue, background job, data store, public API or cross-service call runs the
-`system-design-review` component table before implementation. The result goes
+Any change that adds, removes or changes a runtime component, external or
+internal dependency, cache, queue, background job, data store, public API or
+cross-service call runs the `system-design-review` component table before
+implementation. The result goes
 into the work order: every present component gets the failure it removes, the
 failure it introduces, the signal, the owner and the rollback; every absent
 component gets a reason. The reviewer runs the matching pass, and the tester

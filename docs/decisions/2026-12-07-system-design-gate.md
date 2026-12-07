@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-07
-- Deciders: Ayomide, Mide lead
+- Deciders: Operator (Ay7ot), Mide lead
 - Builds on: `PRINCIPLES.md` sections 3 and 8, `docs/architecture.md`
 
 ## Context
@@ -15,11 +15,11 @@ The gap is not knowledge. Most engineers know these components. The gap is that 
 
 Add a system design gate to the workflow:
 
-1. A canonical `system-design-review` skill with the 14-row component table: the 12 system design components, plus on-call and the rate limiter.
+1. A canonical `system-design-review` skill with a 14-row table: 12 runtime and architecture components, plus the rate limiter and on-call. The architect is a separate meta-check, not a component row.
 2. A system design block in the work order: scale, latency and availability, consistency, resilience, operations, and the component check.
 3. A matching reviewer pass and tester risk rows.
 4. An operational envelope in `/init-project` and the project architecture template.
-5. Classification by blast radius: any change that adds or changes a runtime component, external dependency, cache, queue, background job, data store, public API or cross-service call is Important at minimum, regardless of code size.
+5. Classification by blast radius: any change that adds, removes or changes a runtime component, external or internal dependency, cache, queue, background job, data store, public API or cross-service call is Important at minimum, regardless of code size.
 6. A pre-mortem in `/feature` before implementation.
 7. Principle 13 in `PRINCIPLES.md`: system design before build.
 
@@ -40,7 +40,7 @@ Add a system design gate to the workflow:
 
 ## Verification
 
-- Content checks in `tests/test_adapters.py` for the work order, lead routing, feature command, init-project, reviewer pass, tester rows and the new skill.
+- Content pins in `tests/test_adapters.py` for the work order, lead routing, feature command, init-project, reviewer pass, tester rows, the 14-row component table and the 9-row reviewer coverage table. These prove text presence and composition, not agent behavior.
 - Adapter render tests for OpenCode and Claude Code.
 - Full test suite plus `bash -n scripts/mide`.
 
