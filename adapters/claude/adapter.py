@@ -151,6 +151,17 @@ def translate_permissions(perm, py, protect=()):
     for key, tool in (("webfetch", "WebFetch"), ("websearch", "WebSearch"), ("task", "Agent")):
         if key in perm and not grants(perm[key]):
             disallowed.append(tool)
+    for cap, rule in perm.items():
+        if not cap.startswith("mcp:"):
+            continue
+        server = cap.split(":", 1)[1]
+        if not isinstance(rule, dict) or rule.get("*") != "deny":
+            raise SystemExit(f"[mide]   FAIL: '{cap}' must be a map with \"*\": deny")
+        allow = [f"mcp__{server}__{tool}" for tool, eff in rule.items()
+                 if tool != "*" and grants(eff)]
+        deny = [f"mcp__{server}__{tool}" for tool, eff in rule.items()
+                if tool != "*" and not grants(eff)]
+        hooks.append((f"mcp__{server}__.*", _guard_cmd(py, "mcp", allow=allow, deny=deny)))
     return disallowed, hooks
 
 

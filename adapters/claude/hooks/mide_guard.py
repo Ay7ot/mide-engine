@@ -10,6 +10,7 @@ Any error inside the guard also exits 2: it fails closed, never open.
 Usage:
   mide_guard.py bash [--allow PATTERN]... [--deny PATTERN]...
   mide_guard.py edit [--allow GLOB]... [--deny GLOB]... [--protect DIR]...
+  mide_guard.py mcp [--allow TOOL]... [--deny TOOL]...
 
 Semantics mirror OpenCode wildcards:
   - With any --allow, the default is deny.
@@ -57,8 +58,8 @@ class Blocked(Exception):
 
 
 def parse_args(argv):
-    if not argv or argv[0] not in ("bash", "edit"):
-        raise Blocked("misconfigured hook (expected 'bash' or 'edit')")
+    if not argv or argv[0] not in ("bash", "edit", "mcp"):
+        raise Blocked("misconfigured hook (expected 'bash', 'edit' or 'mcp')")
     mode, opts = argv[0], {"--allow": [], "--deny": [], "--protect": []}
     i = 1
     while i < len(argv):
@@ -132,6 +133,16 @@ def check_bash(tool_input, allow, deny):
     check_git_read_only(tokens)
 
 
+def check_mcp(tool_name, allow, deny):
+    if not isinstance(tool_name, str) or not tool_name:
+        raise Blocked("MCP call without a tool name")
+    for pat in deny:
+        if fnmatch.fnmatchcase(tool_name, pat):
+            raise Blocked(f"MCP tool matches denied pattern {pat!r}")
+    if not any(fnmatch.fnmatchcase(tool_name, pat) for pat in allow):
+        raise Blocked("this agent may only use: " + ", ".join(allow or ["no MCP tools"]))
+
+
 def _inside(path, root):
     path, root = os.path.realpath(path), os.path.realpath(os.path.expanduser(root))
     return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
@@ -157,6 +168,9 @@ def main():
     payload = json.load(sys.stdin)
     if not isinstance(payload, dict):
         raise Blocked("unexpected hook input")
+    if mode == "mcp":
+        check_mcp(payload.get("tool_name"), allow, deny)
+        return
     tool_input = payload.get("tool_input")
     if not isinstance(tool_input, dict):
         raise Blocked("unexpected hook input (no tool_input)")

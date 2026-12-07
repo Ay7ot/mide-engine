@@ -88,6 +88,15 @@ expect_contains "reviewer can inspect another worktree" "--allow 'git -C * statu
 expect_contains "reviewer chaining deny carried" "--deny '*&*'" "$reviewer"
 expect_contains "reviewer output deny carried" "--deny '*--output*'" "$reviewer"
 expect_contains "reviewer fix deny carried" "--deny '*--fix*'" "$reviewer"
+expect_contains "explorer MCP hook present" "mcp__mide-memory__.*" "$explorer"
+expect_contains "reviewer MCP hook present" "mcp__mide-memory__.*" "$reviewer"
+expect_missing "reviewer loses MCP write access" "mcp__mide-memory__record_decision" "$reviewer"
+researcher="$(cat "$C/agents/researcher.md")"
+expect_contains "researcher MCP hook present" "mcp__mide-memory__.*" "$researcher"
+expect_contains "researcher keeps record_research" "mcp__mide-memory__record_research" "$researcher"
+expect_missing "researcher loses record_decision" "mcp__mide-memory__record_decision" "$researcher"
+expect_contains "architect keeps record_decision" "mcp__mide-memory__record_decision" "$architect"
+expect_missing "architect loses record_research" "mcp__mide-memory__record_research" "$architect"
 
 expect_file "renamed skill mide-security-review" "$C/skills/mide-security-review/SKILL.md"
 expect_file "renamed skill mide-code-review" "$C/skills/mide-code-review/SKILL.md"
@@ -284,6 +293,16 @@ D=(bash --deny 'npm publish *')
 [ "$(guard '{"tool_input":{"command":"npm test\nrm -rf x"}}' "${D[@]}")" = 2 ] && ok "deny-only newline blocked" || no "deny-only newline blocked"
 [ "$(guard '{"tool_input":{"command":"npm test =(rm -rf x)"}}' "${D[@]}")" = 2 ] && ok "deny-only process substitution blocked" || no "deny-only process substitution blocked"
 [ "$(guard '{"tool_input":{"file_path":"/x/.env"}}' edit --allow '*' --deny '.env' --deny '*.env')" = 2 ] && ok "edit deny glob blocks" || no "edit deny glob blocks"
+
+echo "test_claude_sync: guard mcp"
+MCP=(mcp --allow mcp__mide-memory__search_knowledge --allow mcp__mide-memory__record_research)
+[ "$(guard '{"tool_name":"mcp__mide-memory__search_knowledge"}' "${MCP[@]}")" = 0 ] && ok "allowed MCP read tool passes" || no "allowed MCP read tool passes"
+[ "$(guard '{"tool_name":"mcp__mide-memory__record_research"}' "${MCP[@]}")" = 0 ] && ok "allowed MCP write tool passes" || no "allowed MCP write tool passes"
+[ "$(guard '{"tool_name":"mcp__mide-memory__record_decision"}' "${MCP[@]}")" = 2 ] && ok "unlisted MCP write tool blocked" || no "unlisted MCP write tool blocked"
+[ "$(guard '{"tool_name":"mcp__mide-memory__unknown"}' "${MCP[@]}")" = 2 ] && ok "unknown MCP tool blocked" || no "unknown MCP tool blocked"
+[ "$(guard '{}' "${MCP[@]}")" = 2 ] && ok "missing MCP tool name blocked" || no "missing MCP tool name blocked"
+[ "$(guard '{"tool_name":"mcp__mide-memory__record_research"}' mcp)" = 2 ] && ok "empty MCP allowlist denies all" || no "empty MCP allowlist denies all"
+[ "$(guard '{"tool_name":"mcp__mide-memory__search_knowledge"}' mcp --deny mcp__mide-memory__search_knowledge)" = 2 ] && ok "MCP deny pattern blocks" || no "MCP deny pattern blocks"
 
 echo "test_claude_sync: guard paths"
 expect_missing "agents never reference the old guard path" "EngineeringOS/claude/hooks" "$(cat "$C"/agents/*.md)"

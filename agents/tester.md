@@ -20,6 +20,16 @@ permissions:
   todowrite: allow
   skill: allow
   external_directory: allow
+  "mcp:mide-memory":
+    "*": deny
+    search_knowledge: allow
+    get_project_context: allow
+    get_project_state: allow
+    search_decisions: allow
+    get_decision: allow
+    search_research: allow
+    get_research: allow
+    get_active_tasks: allow
 targets:
   opencode:
     temperature: 0.1

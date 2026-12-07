@@ -76,6 +76,13 @@ tool-name mapping note.
   `allow` grants a capability. If the editor cannot express a rule, deny the
   capability (or enforce it with a hook, as the Claude adapter does). Never
   silently widen access.
+- **MCP tool permissions.** Use
+  `permissions: {"mcp:<server>": {"*": "deny", "<tool>": "allow"}}`. The `"*"`
+  default must be `"deny"`; the loader rejects anything else. OpenCode renders
+  `<server>_*` and `<server>_<tool>` actions (V1 map keys, V2 ordered rules).
+  Claude Code gets a `PreToolUse` hook on `mcp__<server>__*` with an allowlist.
+  This is how read-only agents keep the MCP read tools and lose the write tools.
+  The researcher keeps `record_research`; the architect keeps `record_decision`.
 - **Never clobber user files.** Always write through `Writer`. Use
   `adopt_legacy=True` only when migrating from an older install of ours.
 - **Merge shared configs, do not replace them.** `load_json` (with `jsonc=True`

@@ -364,7 +364,11 @@ def load_source(root):
         if "permissions" in fm and not isinstance(fm["permissions"], dict):
             raise SourceError(f"{rel}: 'permissions' must be a map")
         for cap, rule in fm.get("permissions", {}).items():
+            if cap.startswith("mcp:") and not isinstance(rule, dict):
+                raise SourceError(f"{rel}: permissions.{cap}: must be a map with \"*\": deny")
             if isinstance(rule, dict):
+                if cap.startswith("mcp:") and rule.get("*") != "deny":
+                    raise SourceError(f"{rel}: permissions.{cap}: the \"*\" default must be \"deny\"")
                 if "*" in rule and next(iter(rule)) != "*":
                     # Editors differ on rule precedence (OpenCode: last match wins).
                     # A leading "*" default is the only shape every adapter reads the same way.

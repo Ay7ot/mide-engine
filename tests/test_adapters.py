@@ -151,6 +151,23 @@ with tempfile.TemporaryDirectory() as t:
     (mide / "agents" / "builder.md").write_text(
         (ROOT / "agents" / "builder.md").read_text().replace("  opencode:\n    temperature:", "  opencode:\n    - temperature:", 1))
     check("a non-map targets entry rejected", "map of editor" in (raises(lambda: load_source(mide)) or ""))
+    (mide / "agents" / "builder.md").write_text((ROOT / "agents" / "builder.md").read_text())
+    bad_agent.write_text(good.replace('  "mcp:mide-memory":\n    "*": deny', '  "mcp:mide-memory":\n    "*": allow', 1))
+    check("MCP capability requires a deny default",
+          'must be "deny"' in (raises(lambda: load_source(mide)) or ""))
+    mcp_block = '''  "mcp:mide-memory":
+    "*": deny
+    search_knowledge: allow
+    get_project_context: allow
+    get_project_state: allow
+    search_decisions: allow
+    get_decision: allow
+    search_research: allow
+    get_research: allow
+    get_active_tasks: allow'''
+    bad_agent.write_text(good.replace(mcp_block, '  "mcp:mide-memory": deny', 1))
+    check("MCP capability must be a map",
+          "must be a map" in (raises(lambda: load_source(mide)) or ""))
 
 print("test_adapters: skill structure (see skills/skill-authoring)")
 from adapters.claude.adapter import SKILL_RENAMES  # noqa: E402
@@ -359,15 +376,31 @@ READ_ONLY_CONTROL_DENY = ["*;*", "*&&*", "*&*", "*||*", "*|*", "*`*", "*$(*", "*
                           'git *--out*"*', "git *--out*'*", 'git *--ext-*"*', "git *--ext-*'*",
                           'git *"-c"*', "git *'-c'*", r"git *\*"]
 
+MCP_READ_TOOLS = ["search_knowledge", "get_project_context", "get_project_state",
+                  "search_decisions", "get_decision", "search_research",
+                  "get_research", "get_active_tasks"]
+
+
+def mcp_v1(allowed=None):
+    out = {"mide-memory_*": "deny"}
+    for tool in MCP_READ_TOOLS:
+        out[f"mide-memory_{tool}"] = "allow"
+    if allowed:
+        out[f"mide-memory_{allowed}"] = "allow"
+    return out
+
+
 FIXTURE_DELTAS = {  # 2026-10-10: read-only agents get read-only git in OpenCode too
     "explorer": {"bash_remove": ["git branch *", "git remote *"],
                  "bash_add": allows(*GIT_BRANCH_READ, *GIT_REMOTE_READ) + no_git_writes("log")
-                             + denies(*READ_ONLY_CONTROL_DENY)},
+                             + denies(*READ_ONLY_CONTROL_DENY),
+                 "perm_add": mcp_v1()},
     "reviewer": {"bash_remove": ["git branch *"],
                  "bash_add": allows(*GIT_BRANCH_READ, *REVIEW_GIT_READ)
                              + no_git_writes("diff", "log", "show")
                              + allows(*REVIEW_VERIFY)
-                             + denies(*REVIEW_CONTROL_DENY)},
+                             + denies(*REVIEW_CONTROL_DENY),
+                 "perm_add": mcp_v1()},
     "security": {"bash_add": allows("semgrep *", "osv-scanner *", "trivy *", "govulncheck *",
                                     "bundle audit *", "composer audit *",
                                     "./node_modules/.bin/audit-ci *",
@@ -376,15 +409,19 @@ FIXTURE_DELTAS = {  # 2026-10-10: read-only agents get read-only git in OpenCode
                              + no_git_writes("diff", "log", "show")
                              + denies(*SECURITY_EXTRA_DENY)
                              + denies(*SECURITY_CONTROL_DENY),
-                 "set": {"webfetch": "deny", "websearch": "deny"}},
-    "tester": {"set": {"webfetch": "allow", "websearch": "allow"}},
+                 "set": {"webfetch": "deny", "websearch": "deny"},
+                 "perm_add": mcp_v1()},
+    "tester": {"set": {"webfetch": "allow", "websearch": "allow"},
+               "perm_add": mcp_v1()},
     "researcher": {"bash_remove": ["git *"],
                    "bash_add": allows("git status *", "git rev-parse *", "git log *", "git show *",
                                       "git diff *", "git ls-files *", "git describe *", "git tag",
                                       "git tag --list *", "git tag -l *", *GIT_BRANCH_READ,
                                       *GIT_REMOTE_READ) + no_git_writes("diff", "log", "show")
-                             + denies(*READ_ONLY_CONTROL_DENY)},
-    "architect": {"bash_add": no_git_writes("log") + denies(*READ_ONLY_CONTROL_DENY)},
+                             + denies(*READ_ONLY_CONTROL_DENY),
+                   "perm_add": mcp_v1("record_research")},
+    "architect": {"bash_add": no_git_writes("log") + denies(*READ_ONLY_CONTROL_DENY),
+                  "perm_add": mcp_v1("record_decision")},
 }
 
 # 2026-10-21: model_tier resolves to an OpenCode selector. The fixture golden
@@ -455,6 +492,10 @@ def apply_delta(name, fm, problems):
             problems.append(f"delta for {name}: {k!r} not in fixture permission")
         else:
             fm = dict(fm, permission=dict(fm["permission"], **{k: v}))
+    for k, v in d.get("perm_add", {}).items():
+        if k in fm.get("permission", {}):
+            problems.append(f"delta for {name}: {k!r} already in fixture permission")
+        fm = dict(fm, permission=dict(fm["permission"], **{k: v}))
     return fm
 
 
@@ -1026,6 +1067,76 @@ except SystemExit as exc:
     retired_deny = str(exc)
 check("a deny on a retired V2 action fails instead of vanishing silently",
       "cannot be expressed" in retired_deny, retired_deny)
+
+print("test_adapters: MCP tool permissions")
+
+
+def mcp_effect(rules, action):
+    hit = None
+    for r in rules:
+        if r["action"] in (action, "mide-memory_*"):
+            hit = r["effect"]
+    return hit
+
+
+for name in ["explorer", "reviewer", "security", "tester", "researcher", "architect"]:
+    a = next(x for x in src.agents if x.name == name)
+    v2 = oc.permission_rules(a.fm["permissions"], True)
+    v1 = oc.permission_rules(a.fm["permissions"], False)
+    check(f"{name}: unknown MCP tool denied by default",
+          mcp_effect(v2, "mide-memory_unknown") == "deny")
+    check(f"{name}: MCP read tool allowed",
+          mcp_effect(v2, "mide-memory_search_knowledge") == "allow")
+    check(f"{name}: v1 MCP wildcard deny", v1.get("mide-memory_*") == "deny")
+    if name == "researcher":
+        check("researcher: record_research allowed",
+              mcp_effect(v2, "mide-memory_record_research") == "allow")
+        check("researcher: record_decision denied",
+              mcp_effect(v2, "mide-memory_record_decision") == "deny")
+    elif name == "architect":
+        check("architect: record_decision allowed",
+              mcp_effect(v2, "mide-memory_record_decision") == "allow")
+        check("architect: record_research denied",
+              mcp_effect(v2, "mide-memory_record_research") == "deny")
+    else:
+        check(f"{name}: record_research denied",
+              mcp_effect(v2, "mide-memory_record_research") == "deny")
+        check(f"{name}: record_decision denied",
+              mcp_effect(v2, "mide-memory_record_decision") == "deny")
+
+try:
+    oc.permission_rules({"mcp:mide-memory": {"*": "allow", "record_research": "allow"}}, True)
+    mcp_default = ""
+except SystemExit as exc:
+    mcp_default = str(exc)
+check("OpenCode rejects an MCP default allow", 'must be a map with "*": deny' in mcp_default, mcp_default)
+
+res_agent = next(x for x in src.agents if x.name == "researcher")
+_, res_hooks = ca.translate_permissions(res_agent.fm["permissions"], "py")
+res_mcp = [h for h in res_hooks if h[0] == "mcp__mide-memory__.*"]
+check("Claude researcher gets one MCP hook", len(res_mcp) == 1, res_mcp)
+if res_mcp:
+    cmd = res_mcp[0][1]
+    check("Claude researcher allows every read tool",
+          all(f"mcp__mide-memory__{tool}" in cmd for tool in MCP_READ_TOOLS))
+    check("Claude researcher allows record_research",
+          "mcp__mide-memory__record_research" in cmd)
+    check("Claude researcher denies record_decision",
+          "mcp__mide-memory__record_decision" not in cmd)
+
+arch_agent = next(x for x in src.agents if x.name == "architect")
+_, arch_hooks = ca.translate_permissions(arch_agent.fm["permissions"], "py")
+arch_mcp = next((h[1] for h in arch_hooks if h[0] == "mcp__mide-memory__.*"), "")
+check("Claude architect allows record_decision",
+      "mcp__mide-memory__record_decision" in arch_mcp)
+check("Claude architect denies record_research",
+      "mcp__mide-memory__record_research" not in arch_mcp)
+
+rev_agent = next(x for x in src.agents if x.name == "reviewer")
+_, rev_hooks = ca.translate_permissions(rev_agent.fm["permissions"], "py")
+rev_mcp = next((h[1] for h in rev_hooks if h[0] == "mcp__mide-memory__.*"), "")
+check("Claude reviewer denies all MCP writes",
+      "record_decision" not in rev_mcp and "record_research" not in rev_mcp)
 check("v2 denies mutating git for read-only agents through the list",
       not [f"{n}: {c}" for n in READ_ONLY
            for c in MUTATING_GIT

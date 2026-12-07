@@ -74,6 +74,14 @@ def permission_rules(permissions, v2):
     if v2:
         rules = []
         for cap, rule in permissions.items():
+            if cap.startswith("mcp:"):
+                server = cap.split(":", 1)[1]
+                if not isinstance(rule, dict) or rule.get("*") != "deny":
+                    raise SystemExit(f"[mide]   FAIL: '{cap}' must be a map with \"*\": deny")
+                rules.append({"action": f"{server}_*", "resource": "*", "effect": "deny"})
+                rules.extend({"action": f"{server}_{tool}", "resource": "*", "effect": eff}
+                             for tool, eff in rule.items() if tool != "*")
+                continue
             action = V2_ACTIONS.get(cap, cap)
             if action in V2_RETIRED_ACTIONS:
                 effects = set(rule.values()) if isinstance(rule, dict) else {rule}
@@ -95,6 +103,15 @@ def permission_rules(permissions, v2):
 
     out = {}
     for cap, rule in permissions.items():
+        if cap.startswith("mcp:"):
+            server = cap.split(":", 1)[1]
+            if not isinstance(rule, dict) or rule.get("*") != "deny":
+                raise SystemExit(f"[mide]   FAIL: '{cap}' must be a map with \"*\": deny")
+            out[f"{server}_*"] = "deny"
+            for tool, eff in rule.items():
+                if tool != "*":
+                    out[f"{server}_{tool}"] = eff
+            continue
         if cap == "read" and isinstance(rule, str):
             out[cap] = {"*": rule, **dict(env_policy(permissions))} if env_policy(permissions) else rule
         else:
