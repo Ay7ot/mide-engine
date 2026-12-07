@@ -21,7 +21,8 @@ the work order, the reviewer and the merge gate.
 1. The `system-design-review` skill includes the researcher in its audience and
    adds a Research inputs section. External rows may be `research pending` only
    while the researcher is working; they need a source and date before the plan
-   and review.
+   and review. The `/init-project` baseline may start with `research pending`
+   rows; resolve them before the first triggered build.
 2. The researcher loads `system-design-review` when the task is a system design
    review and returns a component evidence table: component, question, finding,
    source, date and confidence. Findings are persisted with `record_research`.
