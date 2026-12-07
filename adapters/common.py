@@ -350,6 +350,13 @@ def _check_keys(fm, allowed, src):
             raise SourceError(f"{src}: 'targets' must be a map of editor -> settings map")
 
 
+def _check_targets(fm, src):
+    for editor, target in fm.get("targets", {}).items():
+        bad = TARGET_FORBIDDEN & set(target)
+        if bad:
+            raise SourceError(f"{src}: targets.{editor}: keys {sorted(bad)} are not allowed; use the neutral fields")
+
+
 def load_source(root):
     root = Path(root)
     agents, skills, commands = [], [], []
@@ -357,10 +364,7 @@ def load_source(root):
         rel = p.relative_to(root)
         fm, body = parse_frontmatter(p.read_text(encoding="utf-8"), str(rel))
         _check_keys(fm, AGENT_KEYS, rel)
-        for editor, target in fm.get("targets", {}).items():
-            bad = TARGET_FORBIDDEN & set(target)
-            if bad:
-                raise SourceError(f"{rel}: targets.{editor}: keys {sorted(bad)} are not allowed; use the neutral fields")
+        _check_targets(fm, rel)
         if fm.get("name") != p.stem:
             raise SourceError(f"{rel}: 'name' must equal the file name ({p.stem!r})")
         if not fm.get("description"):
@@ -411,6 +415,7 @@ def load_source(root):
             raise SourceError(f"{rel}: missing")
         fm, body = parse_frontmatter(sk.read_text(encoding="utf-8"), str(rel))
         _check_keys(fm, SKILL_KEYS, rel)
+        _check_targets(fm, rel)
         if fm.get("name") != d.name:
             raise SourceError(f"{rel}: 'name' must equal the directory name ({d.name!r})")
         files = [(f.relative_to(d), f) for f in sorted(d.rglob("*")) if f.is_file() and f != sk]
@@ -419,6 +424,7 @@ def load_source(root):
         rel = p.relative_to(root)
         fm, body = parse_frontmatter(p.read_text(encoding="utf-8"), str(rel))
         _check_keys(fm, COMMAND_KEYS, rel)
+        _check_targets(fm, rel)
         if not fm.get("description"):
             raise SourceError(f"{rel}: 'description' is required")
         commands.append(Item(p.stem, fm, body, p))

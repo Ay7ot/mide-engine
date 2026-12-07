@@ -29,7 +29,8 @@ map `mide-memory`; any other server is denied until the operator maps it.
 1. Add a neutral permission capability:
    `"mcp:<server>": {"*": "deny", "<tool>": "allow"}`. The `"*"` default must be
    `"deny"`; tool effects must be `allow` or `deny`; `ask` is rejected. Server
-   and tool names are literal (letters, digits, `_`, `-`); wildcards, `:`,
+   and tool names are literal lowercase letters, digits, `_` and `-`; server
+   names may start with a digit, tool names start with a letter; wildcards, `:`,
    empty names and `mcp:` maps on primary agents are rejected. This is a
    fail-closed, per-server allowlist.
 2. OpenCode V2 renders `<server>_*` deny plus `<server>_<tool>` allow rules, in

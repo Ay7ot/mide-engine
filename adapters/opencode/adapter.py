@@ -82,6 +82,11 @@ def mcp_rule(server, rule):
     return items
 
 
+def mcp_action(server):
+    """OpenCode's MCP action name: non [A-Za-z0-9_-] characters become _."""
+    return re.sub(r"[^A-Za-z0-9_-]", "_", server)
+
+
 def permission_rules(permissions, v2, mcp_servers=(), protect=()):
     """Render the source permission map in the dialect the editor reads.
 
@@ -90,11 +95,12 @@ def permission_rules(permissions, v2, mcp_servers=(), protect=()):
     default first, so iteration order is the same precedence.
 
     An agent with any `mcp:` capability also denies every configured MCP server
-    it did not map. `protect` adds edit denies for the data root and engine
-    source dirs; pass it only for agents that opt into the MCP allowlist.
+    it did not map. `protect` adds edit denies for the data root, engine source
+    dirs and editor config dirs; pass it only for agents that opt into the MCP
+    allowlist. Protect is applied even if the agent did not declare `edit`.
     """
     mcp_caps = [cap for cap in permissions if cap.startswith("mcp:")]
-    mapped = {cap.split(":", 1)[1] for cap in mcp_caps}
+    mapped = {mcp_action(cap.split(":", 1)[1]) for cap in mcp_caps}
     if v2:
         rules = []
         for cap, rule in permissions.items():
@@ -104,17 +110,6 @@ def permission_rules(permissions, v2, mcp_servers=(), protect=()):
                 rules.append({"action": f"{server}_*", "resource": "*", "effect": "deny"})
                 rules.extend({"action": f"{server}_{tool}", "resource": "*", "effect": eff}
                              for tool, eff in items)
-                continue
-            if cap == "edit" and protect:
-                if isinstance(rule, dict):
-                    rules.extend({"action": "edit", "resource": res, "effect": eff}
-                                 for res, eff in rule.items())
-                else:
-                    rules.append({"action": "edit", "resource": "*", "effect": rule})
-                for p in protect:
-                    s = str(p).rstrip("/")
-                    rules.append({"action": "edit", "resource": s, "effect": "deny"})
-                    rules.append({"action": "edit", "resource": s + "/*", "effect": "deny"})
                 continue
             action = V2_ACTIONS.get(cap, cap)
             if action in V2_RETIRED_ACTIONS:
@@ -130,8 +125,17 @@ def permission_rules(permissions, v2, mcp_servers=(), protect=()):
             else:
                 rules.append({"action": action, "resource": "*", "effect": rule})
         if mcp_caps:
-            rules.extend({"action": f"{server}_*", "resource": "*", "effect": "deny"}
-                         for server in mcp_servers if server not in mapped)
+            for server in mcp_servers:
+                if not server:
+                    continue
+                action = mcp_action(server)
+                if action not in mapped:
+                    rules.append({"action": f"{action}_*", "resource": "*", "effect": "deny"})
+        if protect:
+            for p in protect:
+                s = str(p).rstrip("/")
+                rules.append({"action": "edit", "resource": s, "effect": "deny"})
+                rules.append({"action": "edit", "resource": s + "/*", "effect": "deny"})
         rules.extend({"action": "read", "resource": res, "effect": eff}
                      for res, eff in env_policy(permissions))
         if not rules:
@@ -147,22 +151,30 @@ def permission_rules(permissions, v2, mcp_servers=(), protect=()):
             for tool, eff in items:
                 out[f"{server}_{tool}"] = eff
             continue
-        if cap == "edit" and protect:
-            edit = dict(rule) if isinstance(rule, dict) else {"*": rule}
-            for p in protect:
-                s = str(p).rstrip("/")
-                edit[s] = "deny"
-                edit[s + "/*"] = "deny"
-            out["edit"] = edit
-            continue
         if cap == "read" and isinstance(rule, str):
             out[cap] = {"*": rule, **dict(env_policy(permissions))} if env_policy(permissions) else rule
         else:
             out[cap] = rule
+    if protect:
+        edit = out.get("edit")
+        if isinstance(edit, dict):
+            e = dict(edit)
+        elif isinstance(edit, str):
+            e = {"*": edit}
+        else:
+            e = {}
+        for p in protect:
+            s = str(p).rstrip("/")
+            e[s] = "deny"
+            e[s + "/*"] = "deny"
+        out["edit"] = e
     if mcp_caps:
         for server in mcp_servers:
-            if server not in mapped:
-                out[f"{server}_*"] = "deny"
+            if not server:
+                continue
+            action = mcp_action(server)
+            if action not in mapped:
+                out[f"{action}_*"] = "deny"
     return out
 
 
@@ -376,8 +388,10 @@ def sync(ctx, source):
         servers = [k for k, v in mcp.items() if isinstance(v, dict)]
     else:
         servers = []
+    claude_dir = Path(ctx.env.get("CLAUDE_CONFIG_DIR") or (ctx.home / ".claude"))
     protect = (ctx.data, ctx.engine / "agents", ctx.engine / "adapters",
-               ctx.engine / "skills", ctx.engine / "commands", ctx.engine / "PRINCIPLES.md")
+               ctx.engine / "skills", ctx.engine / "commands", ctx.engine / "PRINCIPLES.md",
+               root, claude_dir)
     for a in source.agents:
         caps = a.fm.get("permissions", {})
         a_protect = protect if any(c.startswith("mcp:") for c in caps) else ()

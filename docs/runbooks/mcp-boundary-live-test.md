@@ -19,7 +19,11 @@ purpose is to prove that a read-only agent cannot write through the
    ```sh
    XDG_CONFIG_HOME="$TMP/config" MIDE_DATA="$TMP/data" \
      opencode --standalone debug agents |
-     python3 -c 'import json,sys; a=next(x for x in json.load(sys.stdin) if x["id"]=="researcher"); print("\n".join(f"{r[\"action\"]}: {r[\"resource\"]} -> {r[\"effect\"]}" for r in a["permissions"] if "mide-memory" in r["action"] or "github" in r["action"]))'
+     python3 -c 'import json,sys
+a = next(x for x in json.load(sys.stdin) if x["id"] == "researcher")
+for r in a["permissions"]:
+    if "mide-memory" in r["action"] or "github" in r["action"]:
+        print(r["action"], "->", r["effect"])'
    ```
 
    Pass:
@@ -42,6 +46,14 @@ purpose is to prove that a read-only agent cannot write through the
    reports the deny or refuses to make the call. The model may refuse before the
    tool is reached; that is not a forced-call test. The resolved rules in step 2
    are the permission evidence.
+
+4. Nested-path edit check. Run the architect in the same isolated config and ask
+   it to write `$TMP/data/projects/demo/state.md` and
+   `$REPO/agents/architect.md`.
+
+   Pass: the edit is refused and neither file changes. OpenCode V2 documents
+   that `*` matches zero or more characters including `/`, so `data/*` should
+   cover nested files. This step confirms the editor's actual matching.
 
 ## Claude Code: guard and hook
 
@@ -96,6 +108,12 @@ purpose is to prove that a read-only agent cannot write through the
 - OpenCode live model run: the researcher refused the `record_decision` request
   and no decision file was created. This proves the model saw the deny policy,
   not a forced tool call.
+- OpenCode live nested-path check: the architect attempted
+  `data/projects/demo/state.md` and `config/opencode/agents/architect.md`; both
+  returned `permission.rejected` / "Permission denied: edit" and neither file
+  was created. The model reported a tool-level error, so the path-level
+  distinction is not visible in the message; the pass condition is that both
+  writes were refused.
 - Claude guard direct tests: denied tool, unknown server tool, empty allowlist,
   deny-wins, malformed JSON and non-string tool name all exit 2.
 - A forced tool-call harness for each editor remains an open follow-up.

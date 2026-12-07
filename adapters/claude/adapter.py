@@ -174,7 +174,7 @@ def translate_permissions(perm, py, protect=(), guard=GUARD):
                       if tool != "*" and grants(eff)]
         mcp_deny += [f"mcp__{server}__{tool}" for tool, eff in rule.items()
                      if tool != "*" and not grants(eff)]
-    if mcp_allow or mcp_deny:
+    if any(cap.startswith("mcp:") for cap in perm):
         hooks.append(("mcp__.*", _guard_cmd(py, "mcp", allow=mcp_allow, deny=mcp_deny, guard=guard)))
     return disallowed, hooks
 

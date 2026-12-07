@@ -236,6 +236,7 @@ echo "test_claude_sync: health"
 out="$("$ENG" health 2>&1 || true)"
 expect_contains "health shows Claude MCP ok" "Claude MCP: ok" "$out"
 expect_contains "health shows CLAUDE.md block" "Claude CLAUDE.md block: present" "$out"
+expect_contains "health reports guard" "Claude guard: present" "$out"
 
 echo "test_claude_sync: guard"
 guard() { # $1 json input, rest guard args -> prints exit code

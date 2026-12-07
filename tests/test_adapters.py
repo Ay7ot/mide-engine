@@ -157,6 +157,19 @@ with tempfile.TemporaryDirectory() as t:
     check("editor protocol keys rejected in targets",
           "targets.opencode: keys" in (raises(lambda: load_source(mide)) or ""))
     (mide / "agents" / "builder.md").write_text((ROOT / "agents" / "builder.md").read_text())
+    bad_agent.write_text(good)
+    cmd = mide / "commands" / "feature.md"
+    cmd.write_text(cmd.read_text().replace(
+        "  opencode:\n    agent: lead", "  opencode:\n    agent: lead\n    permission: allow", 1))
+    check("command target protocol key rejected",
+          "targets.opencode: keys" in (raises(lambda: load_source(mide)) or ""))
+    cmd.write_text((ROOT / "commands" / "feature.md").read_text())
+    sk = mide / "skills" / "work-order" / "SKILL.md"
+    sk.write_text(sk.read_text().replace(
+        "metadata:\n  audience:", "targets:\n  opencode:\n    permission: allow\nmetadata:\n  audience:", 1))
+    check("skill target protocol key rejected",
+          "targets.opencode: keys" in (raises(lambda: load_source(mide)) or ""))
+    sk.write_text((ROOT / "skills" / "work-order" / "SKILL.md").read_text())
     bad_agent.write_text(good.replace('  "mcp:mide-memory":\n    "*": deny', '  "mcp:mide-memory":\n    "*": allow', 1))
     check("MCP capability requires a deny default",
           'must be "deny"' in (raises(lambda: load_source(mide)) or ""))
@@ -1182,6 +1195,9 @@ check("unmapped MCP server denied in V2",
       any(r["action"] == "github_*" and r["effect"] == "deny" for r in global_v2))
 global_v1 = oc.permission_rules(res_perms, False, ["mide-memory", "github"])
 check("unmapped MCP server denied in V1", global_v1.get("github_*") == "deny")
+dotted = oc.permission_rules(res_perms, True, ["mide-memory", "github.com"])
+check("dotted MCP server name normalized",
+      any(r["action"] == "github_com_*" and r["effect"] == "deny" for r in dotted))
 
 arch_perms = next(x for x in src.agents if x.name == "architect").fm["permissions"]
 protect = ["/data", "/engine/agents"]
@@ -1194,6 +1210,18 @@ check("OpenCode protect denies engine agent edits",
           for r in arch_edit_v2))
 arch_edit_v1 = oc.permission_rules(arch_perms, False, (), protect)
 check("OpenCode V1 protect denies data edits", arch_edit_v1["edit"].get("/data/*") == "deny")
+no_edit = {"mcp:mide-memory": {"*": "deny", "search_knowledge": "allow"}}
+no_edit_rules = oc.permission_rules(no_edit, True, (), ["/data"])
+check("OpenCode protect applies without an edit capability",
+      any(r["action"] == "edit" and r["resource"] == "/data/*" and r["effect"] == "deny"
+          for r in no_edit_rules))
+cfg_edit = oc.permission_rules(arch_perms, True, (), ["/cfg", "/claude"])
+check("OpenCode config dir protected",
+      any(r["action"] == "edit" and r["resource"] == "/cfg/*" and r["effect"] == "deny"
+          for r in cfg_edit))
+check("Claude config dir protected from OpenCode",
+      any(r["action"] == "edit" and r["resource"] == "/claude/*" and r["effect"] == "deny"
+          for r in cfg_edit))
 
 try:
     ca.translate_permissions({"mcp:mide-memory": {"*": "deny", "record_research": "ask"}}, "py")
@@ -1208,6 +1236,10 @@ res_mcp = [h for h in res_hooks if h[0] == "mcp__.*"]
 check("Claude researcher gets one MCP hook", len(res_mcp) == 1, res_mcp)
 check("Claude MCP hook covers every server",
       bool(res_mcp) and res_mcp[0][0] == "mcp__.*")
+_, deny_hooks = ca.translate_permissions({"mcp:github": {"*": "deny"}}, "py")
+deny_mcp = next((h[1] for h in deny_hooks if h[0] == "mcp__.*"), None)
+check("Claude all-deny MCP map gets a hook", deny_mcp is not None)
+check("Claude all-deny MCP map has no allow", deny_mcp is not None and "--allow" not in deny_mcp)
 if res_mcp:
     cmd = res_mcp[0][1]
     check("Claude researcher allows every read tool",
@@ -1284,6 +1316,12 @@ with tempfile.TemporaryDirectory() as t:
     ex = (ocdir / "agents" / "explorer.md").read_text()
     check("agents installed in the v2 dialect",
           "\npermissions:" in ex and "\npermission:" not in ex and "\nrequest:" in ex, ex[:200])
+    res = (ocdir / "agents" / "researcher.md").read_text()
+    check("configured unmapped MCP server denied", "neon_*" in res, res[:300])
+    check("OpenCode config dir protected in synced agent", str(ocdir) in res)
+    check("Claude config dir protected in synced agent", str(home / ".claude") in res)
+    check("engine source dirs protected in synced agent",
+          all(str(ROOT / p) in res for p in ("agents", "adapters", "skills", "commands", "PRINCIPLES.md")))
     check("user agent untouched", (ocdir / "agents" / "mine.md").read_text().endswith("keep\n"))
     cfg = json.loads(strip_jsonc((ocdir / "opencode.jsonc").read_text()))
     mem = cfg["mcp"]["servers"]["mide-memory"]
