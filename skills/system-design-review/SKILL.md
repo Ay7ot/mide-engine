@@ -1,6 +1,6 @@
 ---
 name: system-design-review
-description: Review a system or change against the runtime failure modes that system design components introduce. Use when a change adds, removes or changes a runtime component, dependency, cache, queue, data store, public API or cross-service call, or when a work order needs its system design block.
+description: Review a system or change for the failure modes of system design components. Use when a change adds, removes or changes a runtime component, external or internal dependency, cache, queue, background job, data store, public API or cross-service call, or a work order needs its system design block.
 metadata:
   audience: lead, architect, builder, tester, reviewer
 ---

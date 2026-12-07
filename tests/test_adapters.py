@@ -534,15 +534,19 @@ check("feature command carries the system design gate",
 check("project-planning carries the system design row",
       "system design" in next(s for s in src.skills if s.name == "project-planning").body)
 sd_body = next(s for s in src.skills if s.name == "system-design-review").body
-sd_rows = [line for line in sd_body.splitlines()
+sd_section = sd_body.split("## Component checklist", 1)[1].split("## The architect check", 1)[0]
+sd_rows = [line for line in sd_section.splitlines()
            if line.startswith("| ") and "---" not in line and not line.startswith("| Component |")]
-expected_components = ["Monolith", "Microservices", "Load balancer", "Health check", "API gateway",
-                       "Database / data store / search index", "Sharding", "Cache", "Message queue",
-                       "Retries", "Observability", "External dependency", "Rate limiter", "On-call"]
+sd_names = [line.split("|")[1].strip() for line in sd_rows]
+expected_components = ["Monolith / service boundary", "Microservices", "Load balancer", "Health check",
+                       "API gateway", "Database / data store / search index", "Sharding", "Cache",
+                       "Message queue", "Retries", "Observability", "External dependency / third-party service",
+                       "Rate limiter", "On-call"]
 check("system-design-review has 14 component rows", len(sd_rows) == 14, len(sd_rows))
-check("system-design-review covers the 12 components plus on-call and rate limiter",
-      all(name in sd_body for name in expected_components),
-      [name for name in expected_components if name not in sd_body])
+check("system-design-review first 12 are runtime and architecture components",
+      sd_names[:12] == expected_components[:12], sd_names[:12])
+check("system-design-review last 2 are rate limiter and on-call",
+      sd_names[-2:] == expected_components[-2:], sd_names[-2:])
 check("system-design-review keeps the architect as a meta-check",
       "The architect check" in sd_body and "The architect |" not in sd_body)
 rev_body = by_name["reviewer"].body
@@ -552,23 +556,42 @@ rev_rows = [line for line in rev_section.splitlines()
 check("reviewer coverage table has 9 passes", len(rev_rows) == 9, len(rev_rows))
 check("reviewer coverage table includes system design", any("System design" in line for line in rev_rows))
 cr_body = next(s for s in src.skills if s.name == "code-review").body
-check("code-review skill carries the system design pass",
-      "System design" in cr_body and "system-design-review" in cr_body)
+cr_section = cr_body.split("## Output format", 1)[1].split("## Rules", 1)[0]
+cr_rows = [line for line in cr_section.splitlines()
+           if line.startswith("| ") and "---" not in line and not line.startswith("| Pass |")]
+check("code-review output table has 9 passes", len(cr_rows) == 9, len(cr_rows))
+check("code-review output table includes system design",
+      any("System design" in line for line in cr_rows))
+check("code-review checklist names system design",
+      "system design" in cr_body.split("## Checklist", 1)[1].lower())
 test_body = next(s for s in src.skills if s.name == "testing").body
 check("testing skill carries runtime component failure paths",
       all(x in test_body for x in ["runtime component", "cache", "queue", "retry", "health check"]))
+check("testing skill carries the load and availability row",
+      "load, latency and availability budget" in test_body)
 merge_body = next(c for c in src.commands if c.name == "merge").body
 check("merge gate requires the system design row", "System design" in merge_body)
 check("merge gate has no fixed pass count",
-      "every pass" in merge_body and "eight" not in merge_body.lower() and "8 passes" not in merge_body.lower())
+      "every pass" in merge_body and re.search(r"\b(eight|nine|ten|\d+)\s+passes\b", merge_body, re.I) is None)
 init_body = next(c for c in src.commands if c.name == "init-project").body
 check("init-project carries the baseline system design table",
       "baseline system design table" in init_body and "system-design-review" in init_body)
+check("init-project carries the envelope fields",
+      all(x in init_body for x in ["expected load", "latency and availability", "data volume",
+                                   "failure budget", "on-call", "rollback"]))
 arch_tpl = (ROOT / "templates/project/architecture.md").read_text(encoding="utf-8")
 check("project architecture template carries the envelope and system design",
       all(x in arch_tpl for x in ["Operational envelope", "System design", "Failure modes"]))
-check("work-order carries the top three risks",
-      "Top risks" in next(s for s in src.skills if s.name == "work-order").body)
+check("project architecture template carries the envelope fields",
+      all(x in arch_tpl for x in ["Expected load", "latency and availability", "data volume",
+                                  "failure budget", "on-call", "rollback"]))
+wo_body = next(s for s in src.skills if s.name == "work-order").body
+check("work-order checklist uses the canonical trigger",
+      "adds, removes or changes a runtime component, external or internal dependency" in wo_body)
+check("work-order carries the top three risks", "Top risks" in wo_body)
+docs_skills = (ROOT / "docs/skills.md").read_text(encoding="utf-8")
+check("docs skills row carries the canonical trigger",
+      "system-design-review" in docs_skills and "external or internal dependency" in docs_skills)
 check("reviewer prompt carries the system design pass",
       "System design" in by_name["reviewer"].body and "system-design-review" in by_name["reviewer"].body)
 check("tester prompt carries system design failure paths",

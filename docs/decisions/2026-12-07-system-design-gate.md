@@ -36,7 +36,7 @@ Add a system design gate to the workflow:
 - Small changes that add a dependency are no longer Simple or Moderate by default. Classification is by blast radius.
 - The work order becomes longer, but every row can be `n/a` with a reason.
 - The process remains local and deterministic. No runtime component is added.
-- The new skill and rows must stay in sync with the architecture and review skills. Tests in `tests/test_adapters.py` pin the content.
+- The new skill and rows must stay in sync with the architecture and review skills. Content tests in `tests/test_adapters.py` pin the text; they do not prove agent behavior.
 
 ## Verification
 

@@ -85,7 +85,7 @@ The builder infers implementation details from the repo, docs and tests. It retu
 - [ ] Surfaces and every entry point
 - [ ] State matrix, optional-field matrix, data map, cardinality, time and copy truth
 - [ ] Money and concurrency rows, or `n/a`
-- [ ] System design block, or `n/a` with the reason (trigger: new runtime component, dependency, cache, queue, background job, data store, public API or cross-service call)
+- [ ] System design block, or `n/a` with the reason (trigger: adds, removes or changes a runtime component, external or internal dependency, cache, queue, background job, data store, public API or cross-service call)
 - [ ] Component check: present rows have failure removed, failure introduced, signal, owner and rollback; absent rows have a reason
 - [ ] Top three risks and the decisions required are written down
 - [ ] Behavioral acceptance test per risky row

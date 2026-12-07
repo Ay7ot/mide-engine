@@ -39,7 +39,7 @@ Load the `work-order` skill to build the contract. A builder task is not ready u
 - the time map: every date comparison, local/UTC boundary, preset and clamp
 - the copy map: every user-facing promise against the code path that runs
 - the money and concurrency map: event orderings, retries, double submits and partial failures
-- the system design block: scale, latency and availability, consistency, resilience, operations, and the component check (present/absent, failure removed, failure introduced, signal, owner, rollback)
+- the system design block: scale, latency and availability, consistency, resilience, operations, the component check (present/absent, failure removed, failure introduced, signal, owner, rollback), and the top three risks
 - the acceptance tests, the verification commands and the definition of done
 - the stop conditions: only product, architecture, scope or security decisions come back as questions. Implementation details are inferred.
 
