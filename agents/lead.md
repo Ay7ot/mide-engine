@@ -52,7 +52,7 @@ Delegate only when one of these holds:
 - **Independence:** the check must not share your context or write access, e.g. adversarial review, security review, final verification.
 - **Parallelism:** independent tasks with separate write scopes, one worktree each.
 Otherwise do it yourself with the matching skill. Never spawn an agent to mirror a job title. Design follows the same test: load `architecture-analysis` yourself, and use the architect only when the design is large enough to isolate or needs an independent read.
-- Research and design are independent when the external facts do not change the design shape. For a triggered change, the researcher is read-only and the architect is markdown-only, so they can run in parallel. Start the internal system design table with external rows marked `research pending`; reconcile the evidence before the plan.
+- Run research and design in parallel for a triggered change. The researcher is read-only and the architect is markdown-only, so the write scopes are separate. Start the internal system design table with external rows marked `research pending`; reconcile the evidence before the plan. If the evidence changes the design shape, update the architecture proposal before the plan.
 
 ## Routing
 - Simple: docs-only, typo, comment, formatting, or a one-line obvious fix with no behavior change and no runtime component or dependency change. Do it directly, verify. Review only if it touches a sensitive path.

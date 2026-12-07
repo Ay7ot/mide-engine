@@ -82,9 +82,9 @@ design and its tradeoffs.
    system design block in the work order: scale, latency and availability,
    consistency, resilience, operations, the component check, the top three
    risks and the research field. Reconcile the researcher's evidence: each
-   external row gets a source and date, or is marked `research pending`. A
-   component without the failure it removes, the failure it introduces, the
-   signal, the owner and the rollback is not ready to build.
+   external row gets a source and date before the plan; `research pending` is a
+   draft state only. A component without the failure it removes, the failure it
+   introduces, the signal, the owner and the rollback is not ready to build.
 5. **Plan** → the lead writes the plan with the `project-planning` skill: small,
    verifiable tasks with acceptance criteria.
 6. **Implement** → the lead or a builder works in an isolated git worktree
@@ -119,9 +119,11 @@ failure it introduces, the signal, the owner, the rollback and the source; every
 absent component gets a reason. The researcher can gather the external facts
 (limits, quotas, SLA, failure modes, retention, cost, deprecation, exit plan) in
 parallel with the internal design. The lead reconciles before the plan. An
-external row without a source is `research pending`; a present row without a
-source is a gap. The reviewer runs the matching pass, and the tester exercises
-the failure path. The gate is classified by blast radius, not code size. A
+external row is any row whose facts come from outside the repository: external
+dependency, data store, search index, cache, queue, rate limiter or public API.
+A `research pending` row is a draft state; it blocks the plan and the review. A
+present row without a source and date is a gap. The reviewer runs the matching
+pass, and the tester exercises the failure path. The gate is classified by blast radius, not code size. A
 one-line change that adds a dependency is Important at minimum.
 
 ## Subagent policy

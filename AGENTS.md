@@ -89,7 +89,8 @@ There is no build step and no package manager. Nothing to install.
    data store, public API or cross-service call includes the
    `system-design-review` component table in the work order, and the reviewer
    runs the matching pass. The researcher supplies sourced external component
-   facts in parallel; external rows need a source and date or `research pending`.
+   facts in parallel; external rows may be `research pending` only while the
+   researcher is working, and they need a source and date before the plan.
    Classify it by blast radius, not code size.
 
 ## Memory

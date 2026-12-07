@@ -12,7 +12,7 @@ metadata:
 - A change touches a user flow, a query, a status, a date, a count or a money path and the brief is still a sentence.
 - A change adds, removes or changes a runtime component, external or internal dependency, cache, queue, background job, data store, public API or cross-service call.
 
-A work order is not a summary. It is the contract the builder implements and the reviewer checks. It is ready to build only when every row has a value or `n/a` with a reason, every triggered system design row has the failure it removes, the failure it introduces, the signal, the owner and the rollback, and every external row has a source and date or is marked `research pending`.
+A work order is not a summary. It is the contract the builder implements and the reviewer checks. It is ready to build only when every row has a value or `n/a` with a reason, every triggered system design row has the failure it removes, the failure it introduces, the signal, the owner and the rollback, and every external row has a source and date. `research pending` is a draft-only state; a work order with a pending external row is not ready for the plan or the review.
 
 ## The contract
 | Row | What to write |
@@ -27,7 +27,7 @@ A work order is not a summary. It is the contract the builder implements and the
 | **Time** | Every date comparison, date-only vs timestamp, local vs UTC, day/month boundary, DST, preset and clamp. |
 | **Copy truth** | Every user-facing promise against the code path that actually runs. |
 | **Money and concurrency** | Every event ordering, retry, double submit, webhook delay, partial failure and idempotency key. |
-| **System design** | Every runtime component the change adds, removes or changes. Run the `system-design-review` component table. For each present component: failure removed, failure introduced, signal, owner, rollback and source. For each absent component: why it is safe to omit, and the limit that would make it necessary. |
+| **System design** | Every runtime component the change adds, removes or changes. Run the `system-design-review` component table. For each present component: failure removed, failure introduced, signal, owner, rollback and source. For every external row (external dependency, data store, search index, cache, queue, rate limiter or public API): a source and date. For each absent component: why it is safe to omit, and the limit that would make it necessary. |
 | **Acceptance tests** | The behavioral test for each risky row. A source-pin test is not enough for logic, money, time, state or copy. |
 | **Verification** | The exact commands for tests, typecheck, lint and build, plus what cannot run here. |
 | **Definition of done** | Every contract row proven or marked as a gap. The flow run end to end, or the gap stated. |
@@ -43,7 +43,7 @@ For a triggered change, fill the block even when the feature is small:
 - **Operations:** health and readiness, observability signals, rollback.
 - **Component check:** the `system-design-review` table, with present/absent/n/a and the reason.
 - **Top risks:** the top three failure risks and the decisions required.
-- **Research:** research ids or sources for the external component facts; `n/a` if none.
+- **Research:** research ids or sources for the external component facts; `n/a` if none. Draft rows may be `research pending`; they must resolve before the plan.
 
 ## Template
 ```
@@ -89,7 +89,8 @@ The builder infers implementation details from the repo, docs and tests. It retu
 - [ ] Money and concurrency rows, or `n/a`
 - [ ] System design block, or `n/a` with the reason (trigger: adds, removes or changes a runtime component, external or internal dependency, cache, queue, background job, data store, public API or cross-service call)
 - [ ] Component check: present rows have failure removed, failure introduced, signal, owner, rollback and source; absent rows have a reason
-- [ ] External facts have a source and date, or the row is `research pending`
+- [ ] Draft external rows are `research pending` only while the researcher is working
+- [ ] At plan and review time, every external row has a source and date; no `research pending` remains
 - [ ] Top three risks and the decisions required are written down
 - [ ] Behavioral acceptance test per risky row
 - [ ] Verification commands and definition of done

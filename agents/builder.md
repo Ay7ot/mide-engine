@@ -56,7 +56,7 @@ If a row does not apply, write `n/a` and the reason. If the work order does not 
 ## Rules
 - Implement the approved architecture and plan. Infer implementation details from the repo, docs and tests. Stop and return one question only when a product, architecture, scope or security decision is genuinely missing and would change the outcome.
 - Do not redesign silently: if the design does not hold, stop and report.
-- If the work order is missing the system design block for a triggered change, stop and report. Do not add a cache, queue, retry, background job or dependency without the failure removed, the failure introduced, the signal, the owner and the rollback. If an external row is `research pending`, stop and report; do not implement a vendor limit, quota, SLA or failure mode from guesswork.
+- If the work order is missing the system design block for a triggered change, stop and report. Do not add a cache, queue, retry, background job or dependency without the failure removed, the failure introduced, the signal, the owner and the rollback. If an external row is `research pending`, stop and report; the lead must resolve it before the plan. Do not implement a vendor limit, quota, SLA or failure mode from guesswork.
 - Match existing conventions. Do not add a framework or dependency without justification.
 - Keep the change scoped and surgical. Security by default: validate input, no secrets in code or logs, least privilege.
 - Do not add code comments unless they explain non-obvious rationale the task requires.

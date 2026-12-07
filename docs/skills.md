@@ -2,7 +2,8 @@
 
 Every skill is a playbook an agent loads when a task matches. The source of
 truth is `skills/<name>/SKILL.md`; the per-editor adapters render them into
-each editor (`mide sync`). Descriptions below are the trigger lines agents see.
+each editor (`mide sync`). Descriptions below are summaries; the exact trigger
+is the skill's frontmatter description and its `When to use` section.
 
 ## Core engineering
 

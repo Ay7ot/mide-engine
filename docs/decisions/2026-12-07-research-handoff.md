@@ -19,8 +19,9 @@ the work order, the reviewer and the merge gate.
 ## Decision
 
 1. The `system-design-review` skill includes the researcher in its audience and
-   adds a Research inputs section. External rows need a source and date, or are
-   marked `research pending`.
+   adds a Research inputs section. External rows may be `research pending` only
+   while the researcher is working; they need a source and date before the plan
+   and review.
 2. The researcher loads `system-design-review` when the task is a system design
    review and returns a component evidence table: component, question, finding,
    source, date and confidence. Findings are persisted with `record_research`.
@@ -31,8 +32,8 @@ the work order, the reviewer and the merge gate.
    rows `research pending`, then reconciles the evidence before the plan.
 5. The work order gets a Research field with the research ids or sources, and the
    component check includes a source per present external row.
-6. The reviewer checks that every external row has a source and date or is marked
-   `research pending`; an unsourced present row is a blocker.
+6. The reviewer checks that every external row has a source and date; a
+   `research pending` row at review time is a blocker.
 
 ## Alternatives
 
@@ -52,8 +53,8 @@ the work order, the reviewer and the merge gate.
   design question from the external-facts questions and reconcile two streams.
 - The researcher is read-only and the architect is markdown-only, so they can run
   in parallel with separate write scopes.
-- An external row without evidence is visible as `research pending` instead of
-  being silently guessed. A present row without a source is a gap.
+- A `research pending` row is a visible draft state that blocks the plan and the
+  review. A present row without a source is a gap.
 - The work order and project architecture template grow by one Research field and
   one Source column.
 - The process remains local and deterministic. No runtime component is added.

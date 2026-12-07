@@ -52,7 +52,7 @@ Good: "Use Postgres because we need transactional multi-row consistency across b
 - [ ] Alternatives listed with reasons rejected
 - [ ] Tradeoffs called out
 - [ ] Failure modes identified
-- [ ] System design component review completed; present components have failure removed, failure introduced, signal, owner, rollback and source; external rows have a source or `research pending`; absent components have a reason
+- [ ] System design component review completed; present components have failure removed, failure introduced, signal, owner, rollback and source; external rows have a source and date; `research pending` is a draft state only; absent components have a reason
 - [ ] Security reviewed (authN/Z, injection, exposure, least privilege)
 - [ ] Scalability considered
 - [ ] Observability planned

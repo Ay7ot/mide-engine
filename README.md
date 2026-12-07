@@ -231,7 +231,7 @@ any error.
 | Important | explorer (if unmapped) → builder → tester → reviewer |
 | Complex | researcher + explorer → architecture (lead by default; architect when the design is large or novel) → **human gate** → plan (`project-planning` skill) → builders (parallel worktrees) → tester → reviewer → security → **human gate** if needed |
 
-A change that adds, removes or changes a runtime component, external or internal dependency, cache, queue, background job, data store, public API or cross-service call is Important at minimum, regardless of code size, and runs the system design gate before the plan. For a triggered change, the researcher gathers the external component facts in parallel with the internal design. External rows carry a source and date, or are marked `research pending`.
+A change that adds, removes or changes a runtime component, external or internal dependency, cache, queue, background job, data store, public API or cross-service call is Important at minimum, regardless of code size, and runs the system design gate before the plan. For a triggered change, the researcher gathers the external component facts in parallel with the internal design. External rows (external dependency, data store, search index, cache, queue, rate limiter or public API) may be `research pending` while the research is running; they must have a source and date before the plan.
 
 **Review gate.** Independent review is mandatory for every non-trivial change,
 and always for changes touching auth, payments, PII or PHI, data or migrations,
@@ -250,8 +250,8 @@ provenance, state matrix, cardinality, time, copy truth, optional-field render,
 money/concurrency, and system design. The system design pass checks the
 component table for triggered changes: every present component has the failure
 it removes, the failure it introduces, the signal, the owner, the rollback and a
-source for its external facts; every absent component has a reason. An external
-row without a source is marked `research pending`. It
+source for its external facts; every absent component has a reason. A
+`research pending` external row blocks the review. It
 returns a coverage table with the verdict. A review
 without the table is incomplete. A change is not merged with an unresolved
 blocker. When the PR is open, the lead fetches the Vercel review comments and

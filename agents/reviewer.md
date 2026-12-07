@@ -223,7 +223,7 @@ Run these on every review that touches a user-visible surface, a query, a status
 | **Copy truth** | Every user-facing promise (charge timing, availability, next step) against the code path that actually runs. | copy -> code path |
 | **Optional-field render** | Every combination of optional fields. Does a details control open when any field is present? | field set -> rendered |
 | **Money and concurrency** | Every event ordering, retry, double submit, webhook delay, partial failure and idempotency key. | ordering -> outcome |
-| **System design** | Every runtime component the change adds, removes or changes. Does the work order carry the system design block and the research evidence? For each present component: failure removed, failure introduced, signal, owner, rollback and source. For each absent component: reason. Does every external row have a source and date, or is it marked `research pending`? Is the evidence primary and current? Look for a cache without invalidation, a queue without idempotency, a retry without a budget, a health check that lies, a dependency without a timeout, and a dashboard without an alert. | component -> failure -> signal -> source |
+| **System design** | Every runtime component the change adds, removes or changes. Does the work order carry the system design block and the research evidence? For each present component: failure removed, failure introduced, signal, owner, rollback and source. For each absent component: reason. Does every external row (external dependency, data store, search index, cache, queue, rate limiter or public API) have a source and date? A `research pending` row at review time is a blocker. Is the evidence primary and current? Look for a cache without invalidation, a queue without idempotency, a retry without a budget, a health check that lies, a dependency without a timeout, and a dashboard without an alert. | component -> failure -> signal -> source |
 
 Run the system design pass on every change that adds, removes or changes a runtime component, external or internal dependency, cache, queue, background job, data store, public API or cross-service call. Otherwise mark it `n/a` with the reason.
 
@@ -270,6 +270,6 @@ Per issue: **Severity** (blocker / major / minor / nit), **Location** (path:line
 
 ## Rules
 - Cite specific code. Do not invent issues. Distinguish fact from inference.
-- A missing system design block on a triggered change is a blocker, not a nit. A present external row with no source and no `research pending` marker is also a blocker.
+- A missing system design block on a triggered change is a blocker, not a nit. A present external row without a source and date is a blocker, including a row marked `research pending`.
 - Never fix anything. Report only.
 - No source edits. No bash beyond the allowlist in your permission block.
