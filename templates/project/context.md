@@ -8,5 +8,7 @@ One-screen orientation for agents and humans.
 - Repos / services:
 - Environments / where it runs:
 - Key external systems:
+- Expected load / scale:
+- Failure budget / on-call:
 - Owner / stakeholders:
 - Links (dashboards, docs):

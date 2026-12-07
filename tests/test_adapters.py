@@ -344,14 +344,14 @@ def denies(*keys):
 # asserted to pass through verbatim. Procedure now lives in skills, so the
 # requirement checks below point at the skill each agent must reference.
 REQUIRED_SKILLS = {
-    "lead": ["project-planning", "architecture-analysis", "memory-hygiene", "diagrams", "work-order"],
-    "builder": ["test-driven-development", "simplify", "verification-before-completion", "work-order"],
+    "lead": ["project-planning", "architecture-analysis", "memory-hygiene", "diagrams", "work-order", "system-design-review"],
+    "builder": ["test-driven-development", "simplify", "verification-before-completion", "work-order", "system-design-review"],
     "explorer": ["repository-exploration"],
     "researcher": ["technical-research"],
-    "architect": ["architecture-analysis", "diagrams"],
-    "reviewer": ["code-review", "security-review"],
+    "architect": ["architecture-analysis", "diagrams", "system-design-review"],
+    "reviewer": ["code-review", "security-review", "system-design-review"],
     "security": ["security-review"],
-    "tester": ["testing", "verification-before-completion"],
+    "tester": ["testing", "verification-before-completion", "system-design-review"],
 }
 READ_ONLY_CONTROL_DENY = ["*;*", "*&&*", "*&*", "*||*", "*|*", "*`*", "*$(*", "*$'*", '*$"*', "*${*", "*$@*", "*>*", "*<*",
                           "*\n*", "*\r*", "*=(*", "*--textconv*", "*--show-signature*",
@@ -521,6 +521,28 @@ check("work-order template carries the optional-field row",
       "Optional fields:" in next(s for s in src.skills if s.name == "work-order").body)
 check("feature command carries the optional-field row",
       "optional fields" in next(c for c in src.commands if c.name == "feature").body)
+check("lead work order carries the system design block",
+      "system design block" in by_name["lead"].body)
+check("lead routes triggered changes through the system design gate",
+      "System design gate" in by_name["lead"].body)
+check("work-order skill carries the system design row",
+      "System design" in next(s for s in src.skills if s.name == "work-order").body)
+check("work-order template carries the system design row",
+      "System design:" in next(s for s in src.skills if s.name == "work-order").body)
+check("feature command carries the system design gate",
+      "system-design-review" in next(c for c in src.commands if c.name == "feature").body)
+check("project-planning carries the system design row",
+      "system design" in next(s for s in src.skills if s.name == "project-planning").body)
+check("merge gate uses the coverage table without a fixed pass count",
+      "every pass" in next(c for c in src.commands if c.name == "merge").body)
+check("init-project command carries the operational envelope",
+      "operational envelope" in next(c for c in src.commands if c.name == "init-project").body)
+check("reviewer prompt carries the system design pass",
+      "System design" in by_name["reviewer"].body and "system-design-review" in by_name["reviewer"].body)
+check("tester prompt carries system design failure paths",
+      all(x in by_name["tester"].body for x in ["cache", "queue", "retry", "health check"]))
+check("system-design-review skill carries the component table",
+      "Component checklist" in next(s for s in src.skills if s.name == "system-design-review").body)
 check("merge command queries thread resolution",
       all(x in next(c for c in src.commands if c.name == "merge").body
           for x in ["isResolved", "pageInfo", "endCursor", "after", "id "]))

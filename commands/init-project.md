@@ -16,15 +16,16 @@ Run the project initialization workflow for the current workspace. Works for a g
    - For an empty folder: map it as empty, note "no code yet", and proceed with registration.
 3. Determine the project name: use the workspace folder name unless context indicates otherwise. Check `mide-memory` MCP `get_project_context` to see if already registered.
 4. Do NOT overwrite existing documentation without inspection. Read existing docs first; merge and improve, keep what is accurate.
-5. Generate or improve `AGENTS.md` in the workspace root covering: project overview, stack, architecture, conventions, testing strategy, build/lint/test commands, key entry points, how to use Mide memory tools, and (for multi-repo workspaces) the repo layout.
+5. Generate or improve `AGENTS.md` in the workspace root covering: project overview, stack, architecture, conventions, testing strategy, build/lint/test commands, key entry points, operational envelope, system design constraints, how to use Mide memory tools, and (for multi-repo workspaces) the repo layout.
 6. Register the project in Mide via `mide-memory` MCP:
    - `update_project_state` (project name, state = "Registered during /init-project", status = "active") to create `projects/<name>/context.md`, `architecture.md`, `state.md`.
    - `record_task` (title "Project initialized", project, status "done") to mark registration.
    - If significant architecture was discovered, propose an ADR via `record_decision` (project-scoped) — only after confirming it is accurate and worth persisting.
    - In `context.md`, record the workspace layout explicitly: "Workspace root: <path> — git repo" or "Workspace root: <path> — not a git repo; embedded repos: <list>".
-7. Identify missing documentation and note it in the project `context.md` under "Missing documentation".
-8. Configure relevant skills and note MCP access relevant to the project in `AGENTS.md`.
-9. Record initial project state.
+7. Write the operational envelope into `projects/<name>/architecture.md`: expected load and growth, latency and availability target, data volume, external dependencies, failure budget, on-call owner and rollback. If an input is unknown, mark it as an open question; do not invent a number.
+8. Identify missing documentation and note it in the project `context.md` under "Missing documentation".
+9. Configure relevant skills and note MCP access relevant to the project in `AGENTS.md`.
+10. Record initial project state.
 
 ## Output
-Report to the user: what was created/updated (AGENTS.md, project context, architecture notes, state), detected stack, discovered conventions and test strategy, missing documentation identified, and any open questions requiring the user. Do not modify application code.
+Report to the user: what was created/updated (AGENTS.md, project context, architecture notes, operational envelope, state), detected stack, discovered conventions and test strategy, missing documentation identified, unknown operational inputs, and any open questions requiring the user. Do not modify application code.

@@ -14,6 +14,15 @@ What this system owns vs. what it depends on.
 ## Integration points
 APIs, webhooks, queues, third parties.
 
+## Operational envelope
+Expected load and growth, latency and availability target, data volume, external dependencies, failure budget, on-call owner, rollback.
+
+## System design
+Component table: present/absent, failure removed, failure introduced, signal, owner, rollback.
+
+## Failure modes
+The top failure modes and the signals that detect them.
+
 ## Non-functional
 Security, tenancy, performance, observability, deployment.
 

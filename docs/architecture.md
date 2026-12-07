@@ -74,26 +74,44 @@ design and its tradeoffs.
 3. **Architecture** → the lead loads the `architecture-analysis` skill, or the
    architect for complex or novel design; human gate for consequential decisions
    (ADRs via `record_decision`).
-4. **Plan** → the lead writes the plan with the `project-planning` skill: small,
+4. **System design** → for a change that adds or changes a runtime component,
+   external dependency, cache, queue, background job, data store, public API or
+   cross-service call, run the `system-design-review` component table. Record the
+   system design block in the work order: scale, latency and availability,
+   consistency, resilience, operations, and the component check. A component
+   without a failure mode, signal, owner and rollback is not ready to build.
+5. **Plan** → the lead writes the plan with the `project-planning` skill: small,
    verifiable tasks with acceptance criteria.
-5. **Implement** → the lead or a builder works in an isolated git worktree
+6. **Implement** → the lead or a builder works in an isolated git worktree
    (`mide worktree`).
-6. **Verify** → builder runs tests inline for Moderate work; the tester verifies
+7. **Verify** → builder runs tests inline for Moderate work; the tester verifies
    independently for Important, Complex, and review-gated Moderate work, and
    reports raw evidence.
-7. **Review gate** → independent reviewer for every non-trivial change and every
+8. **Review gate** → independent reviewer for every non-trivial change and every
    sensitive path; security too for auth, payments, PII or PHI, data or
    migrations, concurrency, build config, public APIs, dependencies, secrets,
    infrastructure, or deployment. The reviewer gets a packet: diff and changed
-   files, plan and acceptance criteria, raw verification output, CI status,
-   project rules, and sensitive-path flags. It may run its allowlisted
-   verification commands; otherwise the tester runs them and passes the raw
-   output. For an external or untrusted change, the tester or CI runs
+   files, plan and acceptance criteria, the system design block, raw verification
+   output, CI status, project rules, and sensitive-path flags. It may run its
+   allowlisted verification commands; otherwise the tester runs them and passes
+   the raw output. For an external or untrusted change, the tester or CI runs
    verification in a disposable environment and the reviewer judges the raw
    output. The `code-review` skill includes a cross-boundary pass for DB type
    against parameter, timestamp precision, client/server boundary, bundle
-   boundary, serialization, and concurrency token precision.
-8. **State** → project state and knowledge updated via MCP.
+   boundary, serialization, and concurrency token precision. The reviewer runs
+   the semantic passes, including the system design pass for triggered changes.
+9. **State** → project state and knowledge updated via MCP.
+
+## System design gate
+
+Any change that adds or changes a runtime component, external dependency, cache,
+queue, background job, data store, public API or cross-service call runs the
+`system-design-review` component table before implementation. The result goes
+into the work order: every present component gets the failure it removes, the
+failure it introduces, the signal, the owner and the rollback; every absent
+component gets a reason. The reviewer runs the matching pass, and the tester
+exercises the failure path. The gate is classified by blast radius, not code
+size. A one-line change that adds a dependency is Important at minimum.
 
 ## Subagent policy
 

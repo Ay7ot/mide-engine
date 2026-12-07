@@ -25,6 +25,7 @@ metadata:
 - Alternatives (with reasons rejected)
 - Tradeoffs
 - Failure modes
+- System design component review (present/absent, failure removed, failure introduced, signal, owner, rollback), using the `system-design-review` component table
 - Security considerations
 - Scalability considerations
 - Observability
@@ -39,6 +40,7 @@ metadata:
 - Separate fact from inference.
 - Flag only decisions that genuinely need human judgment or carry significant consequences — not every technical detail.
 - Be conservative: prefer proven patterns over novel ones unless evidence justifies novelty.
+- Load `system-design-review` for the component table. A generic failure-mode paragraph is not enough; name the component, the failure it introduces and the signal that detects it.
 - Make structure and flow visible: a context/component diagram plus a sequence or data-flow diagram for the critical path (load the `diagrams` skill). A diagram must reflect the analysis — never invent nodes or edges.
 
 ## Example sketch
@@ -50,6 +52,7 @@ Good: "Use Postgres because we need transactional multi-row consistency across b
 - [ ] Alternatives listed with reasons rejected
 - [ ] Tradeoffs called out
 - [ ] Failure modes identified
+- [ ] System design component review completed; present components have a failure mode, signal, owner and rollback; absent components have a reason
 - [ ] Security reviewed (authN/Z, injection, exposure, least privilege)
 - [ ] Scalability considered
 - [ ] Observability planned

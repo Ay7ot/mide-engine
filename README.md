@@ -156,7 +156,8 @@ flowchart LR
     I[Your intent] --> L[Lead agent]
     L --> R1[Research + explore]
     R1 --> AR[Architecture]
-    AR --> HG{Human gate}
+    AR --> SD[System design gate]
+    SD --> HG{Human gate}
     HG -->|approved| P[Plan]
     P --> IMP[Implement in worktrees]
     IMP --> T[Test]
@@ -229,6 +230,8 @@ any error.
 | Important | explorer (if unmapped) → builder → tester → reviewer |
 | Complex | researcher + explorer → architecture (lead by default; architect when the design is large or novel) → **human gate** → plan (`project-planning` skill) → builders (parallel worktrees) → tester → reviewer → security → **human gate** if needed |
 
+A change that adds or changes a runtime component, external dependency, cache, queue, background job, data store, public API or cross-service call is Important at minimum, regardless of code size, and runs the system design gate before the plan.
+
 **Review gate.** Independent review is mandatory for every non-trivial change,
 and always for changes touching auth, payments, PII or PHI, data or migrations,
 concurrency, build config, public APIs, dependencies, secrets, infrastructure,
@@ -242,7 +245,10 @@ verification commands in its allowlist; if a command is not permitted, the
 tester runs it and passes the raw output. It runs the `code-review` passes,
 including a cross-boundary pass and the semantic passes: surface inventory, data
 provenance, state matrix, cardinality, time, copy truth, optional-field render,
-and money/concurrency. It returns a coverage table with the verdict. A review
+money/concurrency, and system design. The system design pass checks the
+component table for triggered changes: every present component has a failure
+mode, signal, owner and rollback; every absent component has a reason. It
+returns a coverage table with the verdict. A review
 without the table is incomplete. A change is not merged with an unresolved
 blocker. When the PR is open, the lead fetches the Vercel review comments and
 resolves every finding and records why a false positive is one; an open thread

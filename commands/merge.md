@@ -10,7 +10,7 @@ Run the Mide merge gate. Scope: $ARGUMENTS
 ## Steps
 1. Read `~/Mide/PRINCIPLES.md`, `~/Mide/data/USER.md`, and the project `AGENTS.md` if present.
 2. Resolve the PR and pin its head SHA: `gh pr view --json number,headRefOid,baseRefOid,mergeable,reviewDecision,statusCheckRollup,url`.
-3. Confirm the independent reviewer verdict covers that exact head SHA and contains the coverage table with all eight passes marked `yes` or `n/a`. A verdict for an earlier SHA, or a verdict without the table, is not a pass. If the head moved, re-review the delta first.
+3. Confirm the independent reviewer verdict covers that exact head SHA and contains the coverage table with every pass marked `yes` or `n/a`. A verdict for an earlier SHA, or a verdict without the table, is not a pass. If the head moved, re-review the delta first.
 4. Confirm raw verification evidence for that SHA: the test, typecheck, lint and build commands and their output. Author-reported results are not evidence.
 5. Confirm CI is green for that SHA: `gh pr checks`.
 6. Fetch the review threads and count unresolved ones. The REST comments endpoint has no resolution field, so use GraphQL:
