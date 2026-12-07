@@ -10,6 +10,7 @@ metadata:
 - Investigating an unfamiliar library/framework/technology.
 - Evaluating tools or approaches for a decision.
 - Verifying APIs, versions, or configuration formats against current docs.
+- Researching the limits, quotas, SLA, failure modes, retention, cost or deprecation of a system design component.
 
 ## Procedure
 1. Search Mide knowledge/decisions/research first (`mide-memory` MCP). Do not redo prior work.
@@ -19,7 +20,7 @@ metadata:
    - RFCs / standards documents
    - Well-maintained community references
 3. Verify version compatibility: the exact version in use (check package manifests), not the latest docs.
-4. Look for: API shape, configuration format, breaking changes, maintenance status, known issues, security posture, license, operational complexity.
+4. Look for: API shape, configuration format, breaking changes, maintenance status, known issues, security posture, license, operational complexity. For a system design component, also collect limits, quotas, SLA, failure modes, retention, cost, deprecation, version and exit plan.
 5. **Split broad questions.** Break the question into 3 to 6 sub-questions
    (capabilities, limits, cost, security, migration, alternatives) and research
    each separately. Independent sub-questions can be researched in parallel.
@@ -36,6 +37,7 @@ metadata:
 ## Output structure
 - Question
 - Findings (evidence-based, cited)
+- Component evidence, when the question is a system design review: component, question, finding, source, date, confidence
 - Recommendation
 - Alternatives
 - Confidence (high/medium/low + why)
@@ -55,6 +57,7 @@ metadata:
 - [ ] Consulted primary sources
 - [ ] Version verified against project manifest
 - [ ] Risks/limitations identified
+- [ ] Component limits, quotas, SLA, failure modes and exit plan checked when the question is a system design review
 - [ ] Broad question split into sub-questions
 - [ ] Key claims cross-checked; disagreements recorded
 - [ ] Source dates/versions noted

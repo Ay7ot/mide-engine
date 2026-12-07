@@ -68,9 +68,10 @@ design and its tradeoffs.
 ## Flows
 
 1. **Intent** → lead agent clarifies only what needs human judgment.
-2. **Research** → the lead searches Mide memory and primary sources;
+2. **Research and explore** → the lead searches Mide memory and primary sources;
    the researcher or explorer is used when the work needs an isolated context.
-   Findings persisted via `record_research`.
+   For a triggered change, start the researcher on the external component facts
+   in parallel with the internal design. Findings persisted via `record_research`.
 3. **Architecture** → the lead loads the `architecture-analysis` skill, or the
    architect for complex or novel design; human gate for consequential decisions
    (ADRs via `record_decision`).
@@ -79,10 +80,11 @@ design and its tradeoffs.
    data store, public API or cross-service call, run the
    `system-design-review` component table. Record the
    system design block in the work order: scale, latency and availability,
-   consistency, resilience, operations, the component check, and the top three
-   risks. A component
-   without the failure it removes, the failure it introduces, the signal, the
-   owner and the rollback is not ready to build.
+   consistency, resilience, operations, the component check, the top three
+   risks and the research field. Reconcile the researcher's evidence: each
+   external row gets a source and date, or is marked `research pending`. A
+   component without the failure it removes, the failure it introduces, the
+   signal, the owner and the rollback is not ready to build.
 5. **Plan** → the lead writes the plan with the `project-planning` skill: small,
    verifiable tasks with acceptance criteria.
 6. **Implement** → the lead or a builder works in an isolated git worktree
@@ -94,8 +96,9 @@ design and its tradeoffs.
    sensitive path; security too for auth, payments, PII or PHI, data or
    migrations, concurrency, build config, public APIs, dependencies, secrets,
    infrastructure, or deployment. The reviewer gets a packet: diff and changed
-   files, plan and acceptance criteria, the system design block, raw verification
-   output, CI status, project rules, and sensitive-path flags. It may run its
+   files, plan and acceptance criteria, the system design block and research
+   evidence, raw verification output, CI status, project rules, and
+   sensitive-path flags. It may run its
    allowlisted verification commands; otherwise the tester runs them and passes
    the raw output. For an external or untrusted change, the tester or CI runs
    verification in a disposable environment and the reviewer judges the raw
@@ -112,10 +115,14 @@ internal dependency, cache, queue, background job, data store, public API or
 cross-service call runs the `system-design-review` component table before
 implementation. The result goes
 into the work order: every present component gets the failure it removes, the
-failure it introduces, the signal, the owner and the rollback; every absent
-component gets a reason. The reviewer runs the matching pass, and the tester
-exercises the failure path. The gate is classified by blast radius, not code
-size. A one-line change that adds a dependency is Important at minimum.
+failure it introduces, the signal, the owner, the rollback and the source; every
+absent component gets a reason. The researcher can gather the external facts
+(limits, quotas, SLA, failure modes, retention, cost, deprecation, exit plan) in
+parallel with the internal design. The lead reconciles before the plan. An
+external row without a source is `research pending`; a present row without a
+source is a gap. The reviewer runs the matching pass, and the tester exercises
+the failure path. The gate is classified by blast radius, not code size. A
+one-line change that adds a dependency is Important at minimum.
 
 ## Subagent policy
 

@@ -156,7 +156,8 @@ flowchart LR
     I[Your intent] --> L[Lead agent]
     L --> R1[Research + explore]
     R1 --> AR[Architecture]
-    AR --> SD[System design gate]
+    R1 -.-> SD[System design gate]
+    AR --> SD
     SD --> HG{Human gate}
     HG -->|approved| P[Plan]
     P --> IMP[Implement in worktrees]
@@ -230,7 +231,7 @@ any error.
 | Important | explorer (if unmapped) → builder → tester → reviewer |
 | Complex | researcher + explorer → architecture (lead by default; architect when the design is large or novel) → **human gate** → plan (`project-planning` skill) → builders (parallel worktrees) → tester → reviewer → security → **human gate** if needed |
 
-A change that adds, removes or changes a runtime component, external or internal dependency, cache, queue, background job, data store, public API or cross-service call is Important at minimum, regardless of code size, and runs the system design gate before the plan.
+A change that adds, removes or changes a runtime component, external or internal dependency, cache, queue, background job, data store, public API or cross-service call is Important at minimum, regardless of code size, and runs the system design gate before the plan. For a triggered change, the researcher gathers the external component facts in parallel with the internal design. External rows carry a source and date, or are marked `research pending`.
 
 **Review gate.** Independent review is mandatory for every non-trivial change,
 and always for changes touching auth, payments, PII or PHI, data or migrations,
@@ -239,17 +240,18 @@ or deployment. The review is per mergeable change and pinned to the exact head
 SHA; if a commit lands after the review, the delta is re-reviewed before merge.
 One branch-level review does not cover PRs created later from the same branch.
 The reviewer gets a review packet: the head SHA, the diff and changed files, the
-work order and acceptance criteria, the system design block, raw
-test/typecheck/lint/clean-build/CI output, the project rules, and the
-sensitive-path flags. It may run the
+work order and acceptance criteria, the system design block and research
+evidence, raw test/typecheck/lint/clean-build/CI output, the project rules, and
+the sensitive-path flags. It may run the
 verification commands in its allowlist; if a command is not permitted, the
 tester runs it and passes the raw output. It runs the `code-review` passes,
 including a cross-boundary pass and the semantic passes: surface inventory, data
 provenance, state matrix, cardinality, time, copy truth, optional-field render,
 money/concurrency, and system design. The system design pass checks the
 component table for triggered changes: every present component has the failure
-it removes, the failure it introduces, the signal, the owner and the rollback;
-every absent component has a reason. It
+it removes, the failure it introduces, the signal, the owner, the rollback and a
+source for its external facts; every absent component has a reason. An external
+row without a source is marked `research pending`. It
 returns a coverage table with the verdict. A review
 without the table is incomplete. A change is not merged with an unresolved
 blocker. When the PR is open, the lead fetches the Vercel review comments and
@@ -299,7 +301,7 @@ Two are renamed in Claude Code to avoid its built-in commands.
 | Command | Claude Code name | What it does |
 |---|---|---|
 | `/init-project` | same | Map the workspace, write `AGENTS.md`, register the project, record the operational envelope and baseline system design |
-| `/feature` | same | Full feature workflow: explore, research, architect, system design pre-mortem, plan, build, test, review |
+| `/feature` | same | Full feature workflow: explore, research in parallel, architect, system design pre-mortem, plan, build, test, review |
 | `/research` | same | Technical research, persisted to Mide |
 | `/debug` | `/mide-debug` | Investigate, reproduce, test hypotheses, fix, regression-test |
 | `/review` | `/mide-review` | Review current changes, a branch, a PR, or specific files |

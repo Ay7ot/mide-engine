@@ -21,7 +21,7 @@ metadata:
 - Keep tests fast; slow suites get targeted/parallel runs.
 - Meaningful assertions: not tautologies, not `expect(true)`.
 - If a test requires real infrastructure, prefer hermetic equivalents (testcontainers/in-memory/local), and mark integration tests clearly so CI separates them.
-- For a change that adds, removes or changes a runtime component or dependency, exercise the failure path: stale cache, duplicate queue delivery, retry storm, health check lie, dependency timeout, partial failure. If the work order has no system design row, report it as a coverage gap.
+- For a change that adds, removes or changes a runtime component or dependency, exercise the failure path: stale cache, duplicate queue delivery, retry storm, health check lie, dependency timeout, partial failure. If the work order has no system design row, report it as a coverage gap. If an external row is `research pending` or unsourced, report it as a coverage gap.
 
 ## Risk matrix
 Before writing tests, list the rows that can fail:
@@ -33,6 +33,7 @@ Before writing tests, list the rows that can fail:
 - every user-facing promise against the code path that runs (copy truth)
 - every event ordering, retry, double submit and partial failure
 - every runtime component the change adds, removes or changes: cache, queue, retry, health check, rate limit, dependency timeout and observability signal
+- every external limit, quota, SLA, retention or failure mode the change depends on, against the cited source
 - every load, latency and availability budget the change can affect
 - every entry point that reaches the changed surface
 

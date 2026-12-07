@@ -41,7 +41,7 @@ Use the `work-order` skill's contract. The lead's work order may already contain
 | **Time** | Every date comparison, date-only vs timestamp, local vs UTC, day/month boundary, DST, "today"/"this month" preset and clamped navigation. |
 | **Copy truth** | Every user-facing promise (charge timing, availability, next step) against the code path that actually runs. |
 | **Money and concurrency** | Every event ordering, retry, double submit, webhook delay, partial failure and idempotency key on a money path. |
-| **System design** | Every runtime component the change adds, removes or changes: scale, latency and availability, consistency, resilience, operations, top risks. For each present component: failure removed, failure introduced, signal, owner and rollback. For each absent component: why it is safe to omit, and the limit that would make it necessary. |
+| **System design** | Every runtime component the change adds, removes or changes: scale, latency and availability, consistency, resilience, operations, top risks. For each present component: failure removed, failure introduced, signal, owner, rollback and source. For each absent component: why it is safe to omit, and the limit that would make it necessary. |
 
 If a row does not apply, write `n/a` and the reason. If the work order does not specify a row, derive it from the source and record the assumption in your report. Do not leave a row blank. The work order also carries the goal, non-goals and stop conditions; if it does not, derive them from the source and the `work-order` skill first, and ask the lead only for a product, scope, architecture or security decision.
 
@@ -56,7 +56,7 @@ If a row does not apply, write `n/a` and the reason. If the work order does not 
 ## Rules
 - Implement the approved architecture and plan. Infer implementation details from the repo, docs and tests. Stop and return one question only when a product, architecture, scope or security decision is genuinely missing and would change the outcome.
 - Do not redesign silently: if the design does not hold, stop and report.
-- If the work order is missing the system design block for a triggered change, stop and report. Do not add a cache, queue, retry, background job or dependency without the failure removed, the failure introduced, the signal, the owner and the rollback.
+- If the work order is missing the system design block for a triggered change, stop and report. Do not add a cache, queue, retry, background job or dependency without the failure removed, the failure introduced, the signal, the owner and the rollback. If an external row is `research pending`, stop and report; do not implement a vendor limit, quota, SLA or failure mode from guesswork.
 - Match existing conventions. Do not add a framework or dependency without justification.
 - Keep the change scoped and surgical. Security by default: validate input, no secrets in code or logs, least privilege.
 - Do not add code comments unless they explain non-obvious rationale the task requires.

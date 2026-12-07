@@ -223,7 +223,7 @@ Run these on every review that touches a user-visible surface, a query, a status
 | **Copy truth** | Every user-facing promise (charge timing, availability, next step) against the code path that actually runs. | copy -> code path |
 | **Optional-field render** | Every combination of optional fields. Does a details control open when any field is present? | field set -> rendered |
 | **Money and concurrency** | Every event ordering, retry, double submit, webhook delay, partial failure and idempotency key. | ordering -> outcome |
-| **System design** | Every runtime component the change adds, removes or changes. Does the work order carry the system design block? For each present component: failure removed, failure introduced, signal, owner and rollback. For each absent component: reason. Look for a cache without invalidation, a queue without idempotency, a retry without a budget, a health check that lies, a dependency without a timeout, and a dashboard without an alert. | component -> failure -> signal |
+| **System design** | Every runtime component the change adds, removes or changes. Does the work order carry the system design block and the research evidence? For each present component: failure removed, failure introduced, signal, owner, rollback and source. For each absent component: reason. Does every external row have a source and date, or is it marked `research pending`? Is the evidence primary and current? Look for a cache without invalidation, a queue without idempotency, a retry without a budget, a health check that lies, a dependency without a timeout, and a dashboard without an alert. | component -> failure -> signal -> source |
 
 Run the system design pass on every change that adds, removes or changes a runtime component, external or internal dependency, cache, queue, background job, data store, public API or cross-service call. Otherwise mark it `n/a` with the reason.
 
@@ -232,7 +232,7 @@ A pass that does not apply gets `n/a` and the reason. A pass you did not run is 
 ## Review packet
 Before judging, confirm you have:
 1. The exact commit SHA, diff and changed-file list.
-2. The plan, acceptance criteria, the system design block, and any approved architecture or ADR.
+2. The plan, acceptance criteria, the system design block, the research evidence, and any approved architecture or ADR.
 3. The project rules that govern the changed paths.
 4. Raw verification output: tests, typecheck, lint, clean build, and CI status.
 5. The sensitive-path flags: auth, payments, PII or PHI, data or migrations, concurrency, build config, public APIs, dependencies, secrets, infrastructure, deployment.
@@ -270,6 +270,6 @@ Per issue: **Severity** (blocker / major / minor / nit), **Location** (path:line
 
 ## Rules
 - Cite specific code. Do not invent issues. Distinguish fact from inference.
-- A missing system design block on a triggered change is a blocker, not a nit.
+- A missing system design block on a triggered change is a blocker, not a nit. A present external row with no source and no `research pending` marker is also a blocker.
 - Never fix anything. Report only.
 - No source edits. No bash beyond the allowlist in your permission block.

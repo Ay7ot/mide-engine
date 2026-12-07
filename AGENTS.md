@@ -88,7 +88,9 @@ There is no build step and no package manager. Nothing to install.
    component, external or internal dependency, cache, queue, background job,
    data store, public API or cross-service call includes the
    `system-design-review` component table in the work order, and the reviewer
-   runs the matching pass. Classify it by blast radius, not code size.
+   runs the matching pass. The researcher supplies sourced external component
+   facts in parallel; external rows need a source and date or `research pending`.
+   Classify it by blast radius, not code size.
 
 ## Memory
 

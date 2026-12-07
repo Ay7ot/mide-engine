@@ -347,7 +347,7 @@ REQUIRED_SKILLS = {
     "lead": ["project-planning", "architecture-analysis", "memory-hygiene", "diagrams", "work-order", "system-design-review"],
     "builder": ["test-driven-development", "simplify", "verification-before-completion", "work-order", "system-design-review"],
     "explorer": ["repository-exploration"],
-    "researcher": ["technical-research"],
+    "researcher": ["technical-research", "system-design-review"],
     "architect": ["architecture-analysis", "diagrams", "system-design-review"],
     "reviewer": ["code-review", "security-review", "system-design-review"],
     "security": ["security-review"],
@@ -534,6 +534,8 @@ check("feature command carries the system design gate",
 check("project-planning carries the system design row",
       "system design" in next(s for s in src.skills if s.name == "project-planning").body)
 sd_body = next(s for s in src.skills if s.name == "system-design-review").body
+cr_body = next(s for s in src.skills if s.name == "code-review").body
+test_body = next(s for s in src.skills if s.name == "testing").body
 sd_section = sd_body.split("## Component checklist", 1)[1].split("## The architect check", 1)[0]
 sd_rows = [line for line in sd_section.splitlines()
            if line.startswith("| ") and "---" not in line and not line.startswith("| Component |")]
@@ -549,6 +551,32 @@ check("system-design-review last 2 are rate limiter and on-call",
       sd_names[-2:] == expected_components[-2:], sd_names[-2:])
 check("system-design-review keeps the architect as a meta-check",
       "The architect check" in sd_body and "The architect |" not in sd_body)
+check("system-design-review carries research inputs",
+      all(x in sd_body for x in ["Research inputs", "research pending", "source"]))
+check("researcher prompt loads system-design-review and returns component evidence",
+      "system-design-review" in by_name["researcher"].body and "component evidence" in by_name["researcher"].body)
+tr_body = next(s for s in src.skills if s.name == "technical-research").body
+check("technical-research carries component evidence",
+      "Component evidence" in tr_body and "failure modes" in tr_body)
+feature_body = next(c for c in src.commands if c.name == "feature").body
+check("feature command runs research and design in parallel",
+      "in parallel" in feature_body and "research pending" in feature_body)
+check("work-order carries the research field",
+      "Research:" in next(s for s in src.skills if s.name == "work-order").body
+      and "research pending" in next(s for s in src.skills if s.name == "work-order").body)
+check("reviewer system design pass checks sources",
+      "research pending" in by_name["reviewer"].body and "source" in by_name["reviewer"].body)
+check("init-project carries research-pending external rows",
+      "research pending" in next(c for c in src.commands if c.name == "init-project").body)
+check("testing skill carries external evidence rows",
+      "external limit" in test_body and "research pending" in test_body)
+check("code-review skill carries the source check",
+      "research pending" in cr_body and "source" in cr_body)
+aa_body = next(s for s in src.skills if s.name == "architecture-analysis").body
+check("architecture-analysis carries external sources",
+      "research pending" in aa_body and "source" in aa_body)
+check("research command carries the component evidence format",
+      "component evidence" in next(c for c in src.commands if c.name == "research").body)
 rev_body = by_name["reviewer"].body
 rev_section = rev_body.split("Start with the head SHA you reviewed and a coverage table:", 1)[1].split("Per issue:", 1)[0]
 rev_rows = [line for line in rev_section.splitlines()
@@ -585,6 +613,8 @@ check("project architecture template carries the envelope and system design",
 check("project architecture template carries the envelope fields",
       all(x in arch_tpl for x in ["Expected load", "latency and availability", "data volume",
                                   "failure budget", "on-call", "rollback"]))
+check("project architecture template carries research sources",
+      "source" in arch_tpl and "research pending" in arch_tpl)
 wo_body = next(s for s in src.skills if s.name == "work-order").body
 check("work-order checklist uses the canonical trigger",
       "adds, removes or changes a runtime component, external or internal dependency" in wo_body)

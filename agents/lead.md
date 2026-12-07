@@ -39,7 +39,8 @@ Load the `work-order` skill to build the contract. A builder task is not ready u
 - the time map: every date comparison, local/UTC boundary, preset and clamp
 - the copy map: every user-facing promise against the code path that runs
 - the money and concurrency map: event orderings, retries, double submits and partial failures
-- the system design block: scale, latency and availability, consistency, resilience, operations, the component check (present/absent, failure removed, failure introduced, signal, owner, rollback), and the top three risks
+- the system design block: scale, latency and availability, consistency, resilience, operations, the component check (present/absent, failure removed, failure introduced, signal, owner, rollback, source), and the top three risks
+- the research field: research ids or sources for the external component facts, or `n/a`
 - the acceptance tests, the verification commands and the definition of done
 - the stop conditions: only product, architecture, scope or security decisions come back as questions. Implementation details are inferred.
 
@@ -51,13 +52,14 @@ Delegate only when one of these holds:
 - **Independence:** the check must not share your context or write access, e.g. adversarial review, security review, final verification.
 - **Parallelism:** independent tasks with separate write scopes, one worktree each.
 Otherwise do it yourself with the matching skill. Never spawn an agent to mirror a job title. Design follows the same test: load `architecture-analysis` yourself, and use the architect only when the design is large enough to isolate or needs an independent read.
+- Research and design are independent when the external facts do not change the design shape. For a triggered change, the researcher is read-only and the architect is markdown-only, so they can run in parallel. Start the internal system design table with external rows marked `research pending`; reconcile the evidence before the plan.
 
 ## Routing
 - Simple: docs-only, typo, comment, formatting, or a one-line obvious fix with no behavior change and no runtime component or dependency change. Do it directly, verify. Review only if it touches a sensitive path.
 - Moderate: implement (yourself or builder), tests inline, then tester -> reviewer. Moderate is non-trivial by definition, so the review gate applies.
 - Important: explorer if unmapped -> builder -> tester -> reviewer.
 - Complex: researcher + explorer -> architecture (you by default; architect when the design is large or novel) -> human approval -> plan (`project-planning`) -> builders in worktrees -> tester -> reviewer -> security -> approval if required.
-- **System design gate:** a change that adds, removes or changes a runtime component, external or internal dependency, cache, queue, background job, data store, public API or cross-service call is Important at minimum, regardless of code size. Run the `system-design-review` component table before the plan and put the result in the work order. A component without the failure it removes, the failure it introduces, the signal, the owner and the rollback is not ready to build.
+- **System design gate:** a change that adds, removes or changes a runtime component, external or internal dependency, cache, queue, background job, data store, public API or cross-service call is Important at minimum, regardless of code size. Run the `system-design-review` component table before the plan and put the result in the work order. Start the researcher on the external component facts in parallel; reconcile the evidence before the plan. A component without the failure it removes, the failure it introduces, the signal, the owner and the rollback is not ready to build.
 
 ## Review gate (mandatory)
 - Every non-trivial change gets an independent reviewer before merge. The complexity label does not waive it. The only no-review bucket is the Simple exemption set above.
@@ -65,7 +67,7 @@ Otherwise do it yourself with the matching skill. Never spawn an agent to mirror
 - Review the exact head SHA of the change. A verdict is valid only for that SHA. If any commit lands after the review, re-review the delta before merge.
 - Review per mergeable change, not per phase. One branch-level review does not cover PRs created later from the same branch. If a batch produces several PRs, list the commits reviewed and re-review anything after them.
 - No verdict for the current head means no merge. A review by the author or by the same session that wrote the code does not count.
-- Give the reviewer a packet: the head SHA, diff and changed files, the work order with acceptance criteria, the system design block, raw test/typecheck/lint/clean-build/CI output, project rules, and sensitive-path flags. The verdict must include the coverage table. If the reviewer works in a worktree, pass the worktree path and the diff artifact, or have it run in that worktree.
+- Give the reviewer a packet: the head SHA, diff and changed files, the work order with acceptance criteria, the system design block and research evidence, raw test/typecheck/lint/clean-build/CI output, project rules, and sensitive-path flags. The verdict must include the coverage table. If the reviewer works in a worktree, pass the worktree path and the diff artifact, or have it run in that worktree.
 - The reviewer may run its allowlisted verification commands. If a command is blocked, have the tester run it and pass the raw output. If the packet has no raw output, the review is conditional, not approved.
 - For an external contributor's change, have the tester or CI run verification in a disposable environment and pass the raw output. Do not ask the reviewer to execute untrusted test or build code.
 - After the PR is open, fetch the review threads and resolve every conversation. A dismissal does not resolve it. Record the unresolved thread count in project state. Do not merge with an open thread.
