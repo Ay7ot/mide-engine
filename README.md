@@ -211,8 +211,10 @@ output style. Each editor maps the model tier to its own models (see
 
 Read-only agents are locked down at the permission level: `edit` is denied
 (the architect may edit markdown only), `bash` is denied except an explicit
-allowlist, and MCP write tools are denied by default. The researcher keeps only
-`record_research`; the architect keeps only `record_decision`. Git stays read-only for them: push, reset, branch deletion, remote
+allowlist, and the `mide-memory` MCP write tools are denied by default. The
+researcher keeps only `record_research`; the architect keeps only
+`record_decision`. The MCP rule is per server: add a `mcp:<server>` map for any
+other MCP server a read-only agent can see. Git stays read-only for them: push, reset, branch deletion, remote
 changes and file-writing flags like `--output` are denied. The reviewer may run
 an allowlisted set of verification commands (tests, typecheck, lint, clean
 build, CI status) for evidence. The allowlist constrains the command string, not

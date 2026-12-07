@@ -168,6 +168,33 @@ with tempfile.TemporaryDirectory() as t:
     bad_agent.write_text(good.replace(mcp_block, '  "mcp:mide-memory": deny', 1))
     check("MCP capability must be a map",
           "must be a map" in (raises(lambda: load_source(mide)) or ""))
+    bad_agent.write_text(good.replace("    search_knowledge: allow", "    search_knowledge: ask", 1))
+    check("MCP tool ask rejected",
+          "MCP tool effects must be allow or deny" in (raises(lambda: load_source(mide)) or ""))
+    bad_agent.write_text(good.replace('  "mcp:mide-memory":', '  "mcp:*":', 1))
+    check("MCP wildcard server rejected",
+          "invalid MCP server name" in (raises(lambda: load_source(mide)) or ""))
+    bad_agent.write_text(good.replace('  "mcp:mide-memory":', '  "mcp:":', 1))
+    check("MCP empty server rejected",
+          "invalid MCP server name" in (raises(lambda: load_source(mide)) or ""))
+    bad_agent.write_text(good.replace('  "mcp:mide-memory":', '  "mcp:mide-memory:alias":', 1))
+    check("MCP colon server rejected",
+          "invalid MCP server name" in (raises(lambda: load_source(mide)) or ""))
+    bad_agent.write_text(good.replace('  "mcp:mide-memory":', '  "MCP:mide-memory":', 1))
+    check("MCP capability key typo rejected",
+          'must be written as "mcp:<server>"' in (raises(lambda: load_source(mide)) or ""))
+    bad_agent.write_text(good.replace("    search_knowledge: allow",
+                                      "    search_knowledge: allow\n    record_*: allow", 1))
+    check("MCP wildcard tool rejected",
+          "invalid MCP tool name" in (raises(lambda: load_source(mide)) or ""))
+    bad_agent.write_text(good)
+    lead = mide / "agents" / "lead.md"
+    lead.write_text(lead.read_text().replace(
+        "  external_directory: allow\n",
+        "  external_directory: allow\n  \"mcp:mide-memory\":\n    \"*\": deny\n", 1))
+    check("MCP allowlist rejected on primary agent",
+          "not supported on primary agents" in (raises(lambda: load_source(mide)) or ""))
+    lead.write_text((ROOT / "agents" / "lead.md").read_text())
 
 print("test_adapters: skill structure (see skills/skill-authoring)")
 from adapters.claude.adapter import SKILL_RENAMES  # noqa: E402
@@ -1111,6 +1138,46 @@ except SystemExit as exc:
     mcp_default = str(exc)
 check("OpenCode rejects an MCP default allow", 'must be a map with "*": deny' in mcp_default, mcp_default)
 
+try:
+    oc.permission_rules({"mcp:mide-memory": {"*": "deny", "record_research": "ask"}}, True)
+    mcp_ask = ""
+except SystemExit as exc:
+    mcp_ask = str(exc)
+check("OpenCode rejects MCP ask", "allow or deny" in mcp_ask, mcp_ask)
+
+second = oc.permission_rules({"mcp:other": {"*": "deny", "read": "allow"}}, True)
+check("MCP capability works for a second server",
+      any(r["action"] == "other_*" and r["effect"] == "deny" for r in second)
+      and any(r["action"] == "other_read" and r["effect"] == "allow" for r in second))
+_, other_hooks = ca.translate_permissions({"mcp:other": {"*": "deny", "read": "allow"}}, "py")
+other_hook = next((h[1] for h in other_hooks if h[0] == "mcp__other__.*"), "")
+check("Claude MCP hook works for a second server", "mcp__other__read" in other_hook)
+
+for name in ["explorer", "reviewer", "security", "tester", "researcher", "architect"]:
+    a = next(x for x in src.agents if x.name == name)
+    v1 = oc.permission_rules(a.fm["permissions"], False)
+    allowed = {"researcher": "record_research", "architect": "record_decision"}.get(name)
+    check(f"{name}: v1 read tool allowed", v1.get("mide-memory_search_knowledge") == "allow")
+    if allowed:
+        check(f"{name}: v1 allowed write", v1.get(f"mide-memory_{allowed}") == "allow")
+    for write in ["update_project_state", "record_decision", "record_research", "record_task", "update_task"]:
+        if write == allowed:
+            continue
+        check(f"{name}: v1 {write} falls to deny", v1.get(f"mide-memory_{write}", "deny") == "deny")
+
+for name in ["builder", "lead"]:
+    a = next(x for x in src.agents if x.name == name)
+    check(f"{name}: no MCP restriction", "mcp:mide-memory" not in a.fm.get("permissions", {}))
+    _, hooks = ca.translate_permissions(a.fm.get("permissions", {}), "py")
+    check(f"{name}: no Claude MCP hook", not any(h[0].startswith("mcp__") for h in hooks))
+
+try:
+    ca.translate_permissions({"mcp:mide-memory": {"*": "deny", "record_research": "ask"}}, "py")
+    ca_ask = ""
+except SystemExit as exc:
+    ca_ask = str(exc)
+check("Claude rejects MCP ask", "allow or deny" in ca_ask, ca_ask)
+
 res_agent = next(x for x in src.agents if x.name == "researcher")
 _, res_hooks = ca.translate_permissions(res_agent.fm["permissions"], "py")
 res_mcp = [h for h in res_hooks if h[0] == "mcp__mide-memory__.*"]
@@ -1137,6 +1204,13 @@ _, rev_hooks = ca.translate_permissions(rev_agent.fm["permissions"], "py")
 rev_mcp = next((h[1] for h in rev_hooks if h[0] == "mcp__mide-memory__.*"), "")
 check("Claude reviewer denies all MCP writes",
       "record_decision" not in rev_mcp and "record_research" not in rev_mcp)
+
+for name in ["explorer", "security", "tester"]:
+    a = next(x for x in src.agents if x.name == name)
+    _, hooks = ca.translate_permissions(a.fm["permissions"], "py")
+    mcp = next((h[1] for h in hooks if h[0] == "mcp__mide-memory__.*"), "")
+    check(f"Claude {name} has a read-only MCP hook",
+          bool(mcp) and "record_decision" not in mcp and "record_research" not in mcp)
 check("v2 denies mutating git for read-only agents through the list",
       not [f"{n}: {c}" for n in READ_ONLY
            for c in MUTATING_GIT

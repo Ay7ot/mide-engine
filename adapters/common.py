@@ -364,11 +364,26 @@ def load_source(root):
         if "permissions" in fm and not isinstance(fm["permissions"], dict):
             raise SourceError(f"{rel}: 'permissions' must be a map")
         for cap, rule in fm.get("permissions", {}).items():
-            if cap.startswith("mcp:") and not isinstance(rule, dict):
-                raise SourceError(f"{rel}: permissions.{cap}: must be a map with \"*\": deny")
-            if isinstance(rule, dict):
-                if cap.startswith("mcp:") and rule.get("*") != "deny":
+            if cap.lower().startswith("mcp") and not cap.startswith("mcp:"):
+                raise SourceError(f"{rel}: permissions.{cap}: MCP capabilities must be written as \"mcp:<server>\"")
+            if cap.startswith("mcp:"):
+                if fm.get("role") == "primary":
+                    raise SourceError(f"{rel}: permissions.{cap}: MCP allowlists are not supported on primary agents")
+                server = cap.split(":", 1)[1]
+                if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", server):
+                    raise SourceError(f"{rel}: permissions.{cap}: invalid MCP server name")
+                if not isinstance(rule, dict):
+                    raise SourceError(f"{rel}: permissions.{cap}: must be a map with \"*\": deny")
+                if rule.get("*") != "deny":
                     raise SourceError(f"{rel}: permissions.{cap}: the \"*\" default must be \"deny\"")
+                for tool, eff in rule.items():
+                    if tool == "*":
+                        continue
+                    if not re.fullmatch(r"[a-z][a-z0-9_-]*", tool):
+                        raise SourceError(f"{rel}: permissions.{cap}: invalid MCP tool name {tool!r}")
+                    if eff not in ("allow", "deny"):
+                        raise SourceError(f"{rel}: permissions.{cap}: MCP tool effects must be allow or deny")
+            if isinstance(rule, dict):
                 if "*" in rule and next(iter(rule)) != "*":
                     # Editors differ on rule precedence (OpenCode: last match wins).
                     # A leading "*" default is the only shape every adapter reads the same way.

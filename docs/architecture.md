@@ -157,9 +157,10 @@ reviewer still judges evidence rather than a summary.
 
 - No secrets in the engine repo or in Mide data, by rule
   (`PRINCIPLES.md` §7).
-- Read-only agents have an MCP tool allowlist: the read tools plus at most one
-  permitted write tool. The researcher keeps `record_research`; the architect
-  keeps `record_decision`.
+- Read-only agents have a per-server MCP tool allowlist. The current maps
+  restrict `mide-memory`: the read tools plus at most one permitted write tool.
+  The researcher keeps `record_research`; the architect keeps `record_decision`.
+  Add a map for any other MCP server they can see.
 - Privileged operations (prod deploy, destructive migrations, irreversible data
   ops) require explicit human approval.
 - The data repo is expected to be private; treat it as sensitive by default.

@@ -155,8 +155,17 @@ def translate_permissions(perm, py, protect=()):
         if not cap.startswith("mcp:"):
             continue
         server = cap.split(":", 1)[1]
+        if not server or any(c in server for c in "*: \t"):
+            raise SystemExit("[mide]   FAIL: invalid MCP server name")
         if not isinstance(rule, dict) or rule.get("*") != "deny":
             raise SystemExit(f"[mide]   FAIL: '{cap}' must be a map with \"*\": deny")
+        for tool, eff in rule.items():
+            if tool == "*":
+                continue
+            if not tool or any(c in tool for c in "*?[]: \t"):
+                raise SystemExit(f"[mide]   FAIL: invalid MCP tool name {tool!r}")
+            if eff not in ("allow", "deny"):
+                raise SystemExit(f"[mide]   FAIL: '{cap}' tool effects must be allow or deny")
         allow = [f"mcp__{server}__{tool}" for tool, eff in rule.items()
                  if tool != "*" and grants(eff)]
         deny = [f"mcp__{server}__{tool}" for tool, eff in rule.items()
