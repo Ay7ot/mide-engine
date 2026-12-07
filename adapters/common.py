@@ -26,6 +26,10 @@ BACKUP_SUFFIX = ".mide.bak"
 ROLES = ("primary", "subagent")
 MODEL_TIERS = ("deep", "standard", "fast")
 EFFECTS = ("allow", "ask", "deny")
+MCP_SERVER_RE = re.compile(r"[a-z0-9][a-z0-9_-]*\Z")
+MCP_TOOL_RE = re.compile(r"[a-z][a-z0-9_-]*\Z")
+TARGET_FORBIDDEN = {"permission", "permissions", "tools", "mode", "name",
+                    "description", "role", "prompt", "system"}
 
 AGENT_KEYS = {"name", "description", "role", "model_tier", "permissions", "targets"}
 COMMAND_KEYS = {"description", "targets"}
@@ -353,6 +357,10 @@ def load_source(root):
         rel = p.relative_to(root)
         fm, body = parse_frontmatter(p.read_text(encoding="utf-8"), str(rel))
         _check_keys(fm, AGENT_KEYS, rel)
+        for editor, target in fm.get("targets", {}).items():
+            bad = TARGET_FORBIDDEN & set(target)
+            if bad:
+                raise SourceError(f"{rel}: targets.{editor}: keys {sorted(bad)} are not allowed; use the neutral fields")
         if fm.get("name") != p.stem:
             raise SourceError(f"{rel}: 'name' must equal the file name ({p.stem!r})")
         if not fm.get("description"):
@@ -370,7 +378,7 @@ def load_source(root):
                 if fm.get("role") == "primary":
                     raise SourceError(f"{rel}: permissions.{cap}: MCP allowlists are not supported on primary agents")
                 server = cap.split(":", 1)[1]
-                if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", server):
+                if not MCP_SERVER_RE.fullmatch(server):
                     raise SourceError(f"{rel}: permissions.{cap}: invalid MCP server name")
                 if not isinstance(rule, dict):
                     raise SourceError(f"{rel}: permissions.{cap}: must be a map with \"*\": deny")
@@ -379,7 +387,7 @@ def load_source(root):
                 for tool, eff in rule.items():
                     if tool == "*":
                         continue
-                    if not re.fullmatch(r"[a-z][a-z0-9_-]*", tool):
+                    if not MCP_TOOL_RE.fullmatch(tool):
                         raise SourceError(f"{rel}: permissions.{cap}: invalid MCP tool name {tool!r}")
                     if eff not in ("allow", "deny"):
                         raise SourceError(f"{rel}: permissions.{cap}: MCP tool effects must be allow or deny")

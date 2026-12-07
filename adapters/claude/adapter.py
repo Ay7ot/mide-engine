@@ -21,8 +21,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from adapters.common import (LEGACY_MCP_NAME, MCP_NAME, Writer, atomic_write_json, grants,
-                             load_json, log, write_text_if_changed)
+from adapters.common import (LEGACY_MCP_NAME, MCP_NAME, MCP_SERVER_RE, MCP_TOOL_RE, Writer,
+                             atomic_write_json, grants, load_json, log, write_text_if_changed)
 
 NAME = "claude"
 BLOCK_BEGIN = "<!-- BEGIN Mide (managed by `mide sync-claude`; edits inside this block are overwritten) -->"
@@ -91,8 +91,8 @@ def rename_refs(text):
 
 # --- translation --------------------------------------------------------------
 
-def _guard_cmd(py, mode, allow=(), deny=(), protect=()):
-    parts = [py, str(GUARD), mode]
+def _guard_cmd(py, mode, allow=(), deny=(), protect=(), guard=GUARD):
+    parts = [py, str(guard), mode]
     for p in allow:
         parts += ["--allow", p]
     for p in deny:
@@ -102,7 +102,7 @@ def _guard_cmd(py, mode, allow=(), deny=(), protect=()):
     return " ".join(shlex.quote(p) for p in parts)
 
 
-def translate_permissions(perm, py, protect=()):
+def translate_permissions(perm, py, protect=(), guard=GUARD):
     """Return (disallowed_tools, [(matcher, command)]). Fails closed via grants()."""
     disallowed, hooks = [], []
     if not isinstance(perm, dict):
@@ -123,6 +123,9 @@ def translate_permissions(perm, py, protect=()):
             hooks.append(("Edit|Write|NotebookEdit", _guard_cmd(py, "edit", allow=["*"], deny=deny, protect=protect)))
     elif not grants(edit):
         disallowed += ["Edit", "Write", "NotebookEdit"]
+    elif protect:
+        hooks.append(("Edit|Write|NotebookEdit",
+                      _guard_cmd(py, "edit", allow=["*"], protect=protect)))
 
     bash = perm.get("bash", "allow")
     if isinstance(bash, dict):
@@ -151,26 +154,28 @@ def translate_permissions(perm, py, protect=()):
     for key, tool in (("webfetch", "WebFetch"), ("websearch", "WebSearch"), ("task", "Agent")):
         if key in perm and not grants(perm[key]):
             disallowed.append(tool)
+    mcp_allow, mcp_deny = [], []
     for cap, rule in perm.items():
         if not cap.startswith("mcp:"):
             continue
         server = cap.split(":", 1)[1]
-        if not server or any(c in server for c in "*: \t"):
+        if not MCP_SERVER_RE.fullmatch(server):
             raise SystemExit("[mide]   FAIL: invalid MCP server name")
         if not isinstance(rule, dict) or rule.get("*") != "deny":
             raise SystemExit(f"[mide]   FAIL: '{cap}' must be a map with \"*\": deny")
         for tool, eff in rule.items():
             if tool == "*":
                 continue
-            if not tool or any(c in tool for c in "*?[]: \t"):
+            if not MCP_TOOL_RE.fullmatch(tool):
                 raise SystemExit(f"[mide]   FAIL: invalid MCP tool name {tool!r}")
             if eff not in ("allow", "deny"):
                 raise SystemExit(f"[mide]   FAIL: '{cap}' tool effects must be allow or deny")
-        allow = [f"mcp__{server}__{tool}" for tool, eff in rule.items()
-                 if tool != "*" and grants(eff)]
-        deny = [f"mcp__{server}__{tool}" for tool, eff in rule.items()
-                if tool != "*" and not grants(eff)]
-        hooks.append((f"mcp__{server}__.*", _guard_cmd(py, "mcp", allow=allow, deny=deny)))
+        mcp_allow += [f"mcp__{server}__{tool}" for tool, eff in rule.items()
+                      if tool != "*" and grants(eff)]
+        mcp_deny += [f"mcp__{server}__{tool}" for tool, eff in rule.items()
+                     if tool != "*" and not grants(eff)]
+    if mcp_allow or mcp_deny:
+        hooks.append(("mcp__.*", _guard_cmd(py, "mcp", allow=mcp_allow, deny=mcp_deny, guard=guard)))
     return disallowed, hooks
 
 
@@ -178,8 +183,8 @@ def model_for(agent):
     return agent.target(NAME).get("model") or TIER_MODELS.get(agent.fm.get("model_tier"), "inherit")
 
 
-def render_agent(agent, rel_source, py, protect):
-    disallowed, hooks = translate_permissions(agent.fm.get("permissions"), py, protect)
+def render_agent(agent, rel_source, py, protect, guard=GUARD):
+    disallowed, hooks = translate_permissions(agent.fm.get("permissions"), py, protect, guard)
     out = ["---", f"name: {agent.name}",
            f"description: {q(rename_refs(agent.fm['description']))}", f"model: {model_for(agent)}"]
     if disallowed:
@@ -437,10 +442,16 @@ def sync(ctx, source):
                engine / "PRINCIPLES.md", ctx.data]
     w = Writer(cdir, NAME)
     agents, commands = [], []
+    guard_dest = cdir / "hooks" / "mide_guard.py"
+    w.write(guard_dest, (engine / "adapters/claude/hooks/mide_guard.py").read_bytes())
+    if not w.wrote(guard_dest):
+        raise SystemExit(f"[mide]   FAIL: {guard_dest} exists and was not written by Mide; rename or remove it")
 
     for a in source.subagents():
         dest = cdir / "agents" / f"{a.name}.md"
-        w.write(dest, render_agent(a, f"agents/{a.path.name}", ctx.python, protect))
+        caps = a.fm.get("permissions", {})
+        a_protect = protect if any(c.startswith("mcp:") for c in caps) else ()
+        w.write(dest, render_agent(a, f"agents/{a.path.name}", ctx.python, a_protect, guard_dest))
         if w.wrote(dest):
             agents.append(a.name)
 
@@ -502,6 +513,8 @@ def health(ctx, source):
     except SystemExit:
         current = "(settings.json unreadable)"
     print(f"[mide]   Claude Lead style: {'present' if style else 'missing'}, default outputStyle: {current}")
+    guard = cdir / "hooks" / "mide_guard.py"
+    print(f"[mide]   Claude guard: {'present' if guard.is_file() else 'missing (run mide sync-claude)'}")
     try:
         entry = read_mcp(cj)
     except SystemExit:

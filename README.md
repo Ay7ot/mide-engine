@@ -213,8 +213,11 @@ Read-only agents are locked down at the permission level: `edit` is denied
 (the architect may edit markdown only), `bash` is denied except an explicit
 allowlist, and the `mide-memory` MCP write tools are denied by default. The
 researcher keeps only `record_research`; the architect keeps only
-`record_decision`. The MCP rule is per server: add a `mcp:<server>` map for any
-other MCP server a read-only agent can see. Git stays read-only for them: push, reset, branch deletion, remote
+`record_decision`. The MCP rule is per server, and an agent with any `mcp:` map
+also denies every configured server it did not map. OpenCode regenerates those
+denies at sync, so re-run `mide sync` after adding a server; Claude uses one
+`mcp__.*` hook. Agents with an `mcp:` map also get edit denies for the Mide data
+root and engine source dirs. Git stays read-only for them: push, reset, branch deletion, remote
 changes and file-writing flags like `--output` are denied. The reviewer may run
 an allowlisted set of verification commands (tests, typecheck, lint, clean
 build, CI status) for evidence. The allowlist constrains the command string, not

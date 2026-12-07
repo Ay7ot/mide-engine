@@ -151,6 +151,11 @@ with tempfile.TemporaryDirectory() as t:
     (mide / "agents" / "builder.md").write_text(
         (ROOT / "agents" / "builder.md").read_text().replace("  opencode:\n    temperature:", "  opencode:\n    - temperature:", 1))
     check("a non-map targets entry rejected", "map of editor" in (raises(lambda: load_source(mide)) or ""))
+    (mide / "agents" / "builder.md").write_text(
+        (ROOT / "agents" / "builder.md").read_text().replace(
+            "    temperature: 0.2", "    temperature: 0.2\n    permission: allow", 1))
+    check("editor protocol keys rejected in targets",
+          "targets.opencode: keys" in (raises(lambda: load_source(mide)) or ""))
     (mide / "agents" / "builder.md").write_text((ROOT / "agents" / "builder.md").read_text())
     bad_agent.write_text(good.replace('  "mcp:mide-memory":\n    "*": deny', '  "mcp:mide-memory":\n    "*": allow', 1))
     check("MCP capability requires a deny default",
@@ -1150,7 +1155,7 @@ check("MCP capability works for a second server",
       any(r["action"] == "other_*" and r["effect"] == "deny" for r in second)
       and any(r["action"] == "other_read" and r["effect"] == "allow" for r in second))
 _, other_hooks = ca.translate_permissions({"mcp:other": {"*": "deny", "read": "allow"}}, "py")
-other_hook = next((h[1] for h in other_hooks if h[0] == "mcp__other__.*"), "")
+other_hook = next((h[1] for h in other_hooks if h[0] == "mcp__.*"), "")
 check("Claude MCP hook works for a second server", "mcp__other__read" in other_hook)
 
 for name in ["explorer", "reviewer", "security", "tester", "researcher", "architect"]:
@@ -1171,6 +1176,25 @@ for name in ["builder", "lead"]:
     _, hooks = ca.translate_permissions(a.fm.get("permissions", {}), "py")
     check(f"{name}: no Claude MCP hook", not any(h[0].startswith("mcp__") for h in hooks))
 
+res_perms = next(x for x in src.agents if x.name == "researcher").fm["permissions"]
+global_v2 = oc.permission_rules(res_perms, True, ["mide-memory", "github"])
+check("unmapped MCP server denied in V2",
+      any(r["action"] == "github_*" and r["effect"] == "deny" for r in global_v2))
+global_v1 = oc.permission_rules(res_perms, False, ["mide-memory", "github"])
+check("unmapped MCP server denied in V1", global_v1.get("github_*") == "deny")
+
+arch_perms = next(x for x in src.agents if x.name == "architect").fm["permissions"]
+protect = ["/data", "/engine/agents"]
+arch_edit_v2 = oc.permission_rules(arch_perms, True, (), protect)
+check("OpenCode protect denies data edits",
+      any(r["action"] == "edit" and r["resource"] == "/data/*" and r["effect"] == "deny"
+          for r in arch_edit_v2))
+check("OpenCode protect denies engine agent edits",
+      any(r["action"] == "edit" and r["resource"] == "/engine/agents/*" and r["effect"] == "deny"
+          for r in arch_edit_v2))
+arch_edit_v1 = oc.permission_rules(arch_perms, False, (), protect)
+check("OpenCode V1 protect denies data edits", arch_edit_v1["edit"].get("/data/*") == "deny")
+
 try:
     ca.translate_permissions({"mcp:mide-memory": {"*": "deny", "record_research": "ask"}}, "py")
     ca_ask = ""
@@ -1180,8 +1204,10 @@ check("Claude rejects MCP ask", "allow or deny" in ca_ask, ca_ask)
 
 res_agent = next(x for x in src.agents if x.name == "researcher")
 _, res_hooks = ca.translate_permissions(res_agent.fm["permissions"], "py")
-res_mcp = [h for h in res_hooks if h[0] == "mcp__mide-memory__.*"]
+res_mcp = [h for h in res_hooks if h[0] == "mcp__.*"]
 check("Claude researcher gets one MCP hook", len(res_mcp) == 1, res_mcp)
+check("Claude MCP hook covers every server",
+      bool(res_mcp) and res_mcp[0][0] == "mcp__.*")
 if res_mcp:
     cmd = res_mcp[0][1]
     check("Claude researcher allows every read tool",
@@ -1193,7 +1219,7 @@ if res_mcp:
 
 arch_agent = next(x for x in src.agents if x.name == "architect")
 _, arch_hooks = ca.translate_permissions(arch_agent.fm["permissions"], "py")
-arch_mcp = next((h[1] for h in arch_hooks if h[0] == "mcp__mide-memory__.*"), "")
+arch_mcp = next((h[1] for h in arch_hooks if h[0] == "mcp__.*"), "")
 check("Claude architect allows record_decision",
       "mcp__mide-memory__record_decision" in arch_mcp)
 check("Claude architect denies record_research",
@@ -1201,14 +1227,14 @@ check("Claude architect denies record_research",
 
 rev_agent = next(x for x in src.agents if x.name == "reviewer")
 _, rev_hooks = ca.translate_permissions(rev_agent.fm["permissions"], "py")
-rev_mcp = next((h[1] for h in rev_hooks if h[0] == "mcp__mide-memory__.*"), "")
+rev_mcp = next((h[1] for h in rev_hooks if h[0] == "mcp__.*"), "")
 check("Claude reviewer denies all MCP writes",
       "record_decision" not in rev_mcp and "record_research" not in rev_mcp)
 
 for name in ["explorer", "security", "tester"]:
     a = next(x for x in src.agents if x.name == name)
     _, hooks = ca.translate_permissions(a.fm["permissions"], "py")
-    mcp = next((h[1] for h in hooks if h[0] == "mcp__mide-memory__.*"), "")
+    mcp = next((h[1] for h in hooks if h[0] == "mcp__.*"), "")
     check(f"Claude {name} has a read-only MCP hook",
           bool(mcp) and "record_decision" not in mcp and "record_research" not in mcp)
 check("v2 denies mutating git for read-only agents through the list",

@@ -18,9 +18,11 @@ The neutral permission model had no way to express MCP tool access. OpenCode V1
 and V2 both match permission keys against the underlying tool name, including
 `<server>_<tool>`, and Claude Code can enforce a `PreToolUse` hook on
 `mcp__<server>__*`. The missing piece was a neutral source shape and an adapter
-translation. The shape is per server. The current read-only agents restrict the
-`mide-memory` server; other MCP servers are not covered unless the operator adds
-their map.
+translation. The shape is per server. An agent that declares any `mcp:` map
+also denies every configured MCP server it did not map. OpenCode adds a
+`<server>_*` deny for each configured server; Claude uses one `mcp__.*` hook
+whose allowlist contains only the mapped tools. The current read-only agents
+map `mide-memory`; any other server is denied until the operator maps it.
 
 ## Decision
 
@@ -33,21 +35,34 @@ their map.
 2. OpenCode V2 renders `<server>_*` deny plus `<server>_<tool>` allow rules, in
    that order. OpenCode V1 renders the same keys in the `permission` map. The
    real `opencode --standalone debug agents` output confirms the V2 rules.
-3. Claude Code gets a `PreToolUse` hook on `mcp__<server>__*` with a new guard
-   mode: `mide_guard.py mcp --allow <tool>... --deny <tool>...`. The guard
-   denies any tool that is not in the allowlist, and any deny wins. An empty
-   allowlist denies every tool from that server.
+3. Claude Code gets a `PreToolUse` hook on `mcp__.*` with a new guard mode:
+   `mide_guard.py mcp --allow <tool>... --deny <tool>...`. The guard denies any
+   tool that is not in the allowlist, and any deny wins. An empty allowlist
+   denies every MCP tool.
 4. The read-only agents restrict the `mide-memory` server:
    - researcher: all MCP read tools plus `record_research`.
    - architect: all MCP read tools plus `record_decision`.
    - explorer, reviewer, security, tester: all MCP read tools only.
    - builder and lead keep full MCP access.
-   Other MCP servers are outside this gate unless the operator adds a
-   `mcp:<server>` map for each read-only agent that can see them.
-5. Claude Agent frontmatter gets the matching hook; OpenCode gets the matching
+   An agent with any `mcp:` map denies every configured MCP server it did not
+   map. OpenCode adds `<server>_*` deny for each configured server; Claude's
+   `mcp__.*` hook covers every server. Re-run `mide sync` after adding a server
+   so OpenCode regenerates the configured-server denies.
+5. Agents that opt into the MCP allowlist also get edit denies for the data root
+   and the engine source dirs (`agents`, `adapters`, `skills`, `commands`,
+   `PRINCIPLES.md`). This closes the OpenCode architect direct-markdown path.
+6. The Claude guard is installed into the Claude config at
+   `hooks/mide_guard.py` and the generated hooks reference that path. If the
+   path exists but Mide does not own it, sync fails closed.
+7. `targets.<editor>` rejects protocol keys (`permission`, `permissions`,
+   `tools`, `mode`, `name`, `description`, `role`, `prompt`, `system`), so it
+   cannot carry an unvalidated permission map.
+8. Claude Agent frontmatter gets the matching hook; OpenCode gets the matching
    permission rules. Both adapters fail closed if the source shape is wrong.
-6. Tests cover the loader rejection, the V1 and V2 translation, the Claude hook
-   and guard allowlist, and the generated agents in both editors.
+9. Tests cover the loader rejection, the V1 and V2 translation, the global
+   server deny, the protected edit paths, the Claude hook and guard allowlist,
+   the installed guard, the target-key rejection, and the generated agents in
+   both editors.
 
 ## Alternatives
 
@@ -66,39 +81,49 @@ their map.
 
 - The read-only agents lose the `mide-memory` MCP write tools at the permission
   layer. The researcher keeps only `record_research`; the architect keeps only
-  `record_decision`. Other MCP servers are not covered by this change.
+  `record_decision`. Other configured MCP servers are denied for those agents
+  until the operator adds a map. OpenCode needs a re-sync after a new server is
+  added; Claude's `mcp__.*` hook covers it at call time.
 - The lead and builder keep full MCP access because they own state and task
   updates.
+- Agents that opt into the MCP allowlist also lose direct edit access to the
+  Mide data root and engine source dirs in OpenCode.
 - The neutral source gains one capability syntax. Both supported editors express
   it; any future editor adapter must either translate it or fail closed.
-- The Claude guard gains a third mode and a new test block. The OpenCode adapter
-  gains a V1 and V2 branch and a real-editor verification step.
+- The Claude guard gains a third mode, an installed copy under the Claude config,
+  and a new test block. The OpenCode adapter gains V1 and V2 branches, a
+  configured-server deny, protected edit paths and a real-editor verification
+  step.
 - The change is process and permission only; no runtime component is added.
 
 ## Follow-ups
 
-- A global MCP deny for read-only agents, covering every registered server, is a
-  separate decision. OpenCode would need the adapter to enumerate the editor's
-  MCP servers, or accept the per-server scope.
-- The OpenCode architect can still write Mide data files and its own definition
-  directly because OpenCode has no protected-directory concept for edit globs.
-  That is a pre-existing gap outside the MCP channel; track it separately.
-- The Claude guard is invoked from the engine repo path. If the engine moves and
-  the guard cannot start, the platform may fail open. Install a managed copy of
-  the guard under the Claude config, or wrap it in a launcher that exits 2.
-- A live negative test in each editor would prove refusal at call time; the
-  current evidence proves the resolved rules, not the refusal itself.
+- OpenCode enumerates the MCP servers present at sync time. A server added after
+  the last sync is not denied until the next `mide sync`; the docs say to re-run
+  sync after adding a server. Claude's `mcp__.*` hook covers it immediately.
+- The tester keeps full shell and task access. Its edit is limited by the
+  protect list, but shell can still write those paths. Its MCP allowlist is a
+  boundary on the MCP channel, not on shell or subagents. That is pre-existing
+  and outside this change.
+- A forced tool-call harness in each editor is still open. The manual runbook is
+  `docs/runbooks/mcp-boundary-live-test.md`; it records the resolved rules, a
+  model refusal and the guard tests. The model refusal is not a forced call.
 
 ## Verification
 
 - `tests/test_adapters.py`: loader rejection of scalar, `ask`, wildcard or
-  invalid names, and primary agents; OpenCode V1 and V2 MCP rules; a second
-  server; Claude hook translation; read-only agent allowlists; builder and lead
-  unrestricted.
-- `tests/test_claude_sync.sh`: generated MCP hooks for all read-only agents and
-  guard allow, deny-wins, empty-allowlist and malformed-input tests.
+  invalid names, primary agents and editor protocol keys in `targets`; OpenCode
+  V1 and V2 MCP rules; a second server; the configured-server deny; protected
+  edit paths; Claude hook translation; read-only agent allowlists; builder and
+  lead unrestricted.
+- `tests/test_claude_sync.sh`: generated MCP hooks for all read-only agents, the
+  installed guard path, and guard allow, deny-wins, empty-allowlist,
+  malformed-input and unknown-server tests.
 - `opencode --standalone debug agents` against an isolated config shows the
-  researcher's `mide-memory_*` deny and the read-tool allows.
+  researcher's `mide-memory_*` deny, the read-tool allows, a synthetic
+  `github_*` deny and the data-root edit deny.
+- `docs/runbooks/mcp-boundary-live-test.md`: the manual live test and the
+  OpenCode model-refusal observation.
 - Full test suite plus `bash -n scripts/mide`.
 
 ## Links

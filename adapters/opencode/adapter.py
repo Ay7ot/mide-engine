@@ -9,8 +9,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from adapters.common import (LEGACY_MCP_NAME, MCP_NAME, Writer, atomic_write_json, load_json,
-                             log, render_frontmatter)
+from adapters.common import (LEGACY_MCP_NAME, MCP_NAME, MCP_SERVER_RE, MCP_TOOL_RE, Writer,
+                             atomic_write_json, load_json, log, render_frontmatter)
 
 NAME = "opencode"
 CONFIG_FILE = "opencode.jsonc"
@@ -66,7 +66,7 @@ def model_for(agent):
 
 def mcp_rule(server, rule):
     """Validate one mcp:<server> capability and return its (tool, effect) items."""
-    if not server or any(c in server for c in "*: \t"):
+    if not MCP_SERVER_RE.fullmatch(server):
         raise SystemExit("[mide]   FAIL: invalid MCP server name")
     if not isinstance(rule, dict) or rule.get("*") != "deny":
         raise SystemExit(f"[mide]   FAIL: 'mcp:{server}' must be a map with \"*\": deny")
@@ -74,7 +74,7 @@ def mcp_rule(server, rule):
     for tool, eff in rule.items():
         if tool == "*":
             continue
-        if not tool or any(c in tool for c in "*?[]: \t"):
+        if not MCP_TOOL_RE.fullmatch(tool):
             raise SystemExit(f"[mide]   FAIL: invalid MCP tool name {tool!r}")
         if eff not in ("allow", "deny"):
             raise SystemExit(f"[mide]   FAIL: 'mcp:{server}' tool effects must be allow or deny")
@@ -82,13 +82,19 @@ def mcp_rule(server, rule):
     return items
 
 
-def permission_rules(permissions, v2):
+def permission_rules(permissions, v2, mcp_servers=(), protect=()):
     """Render the source permission map in the dialect the editor reads.
 
     v1 keeps the `permission` map (OpenCode resolves it last-match-wins).
     v2 wants an ordered `permissions` list; our maps already put the `"*"`
     default first, so iteration order is the same precedence.
+
+    An agent with any `mcp:` capability also denies every configured MCP server
+    it did not map. `protect` adds edit denies for the data root and engine
+    source dirs; pass it only for agents that opt into the MCP allowlist.
     """
+    mcp_caps = [cap for cap in permissions if cap.startswith("mcp:")]
+    mapped = {cap.split(":", 1)[1] for cap in mcp_caps}
     if v2:
         rules = []
         for cap, rule in permissions.items():
@@ -98,6 +104,17 @@ def permission_rules(permissions, v2):
                 rules.append({"action": f"{server}_*", "resource": "*", "effect": "deny"})
                 rules.extend({"action": f"{server}_{tool}", "resource": "*", "effect": eff}
                              for tool, eff in items)
+                continue
+            if cap == "edit" and protect:
+                if isinstance(rule, dict):
+                    rules.extend({"action": "edit", "resource": res, "effect": eff}
+                                 for res, eff in rule.items())
+                else:
+                    rules.append({"action": "edit", "resource": "*", "effect": rule})
+                for p in protect:
+                    s = str(p).rstrip("/")
+                    rules.append({"action": "edit", "resource": s, "effect": "deny"})
+                    rules.append({"action": "edit", "resource": s + "/*", "effect": "deny"})
                 continue
             action = V2_ACTIONS.get(cap, cap)
             if action in V2_RETIRED_ACTIONS:
@@ -112,6 +129,9 @@ def permission_rules(permissions, v2):
                              for res, eff in rule.items())
             else:
                 rules.append({"action": action, "resource": "*", "effect": rule})
+        if mcp_caps:
+            rules.extend({"action": f"{server}_*", "resource": "*", "effect": "deny"}
+                         for server in mcp_servers if server not in mapped)
         rules.extend({"action": "read", "resource": res, "effect": eff}
                      for res, eff in env_policy(permissions))
         if not rules:
@@ -127,14 +147,26 @@ def permission_rules(permissions, v2):
             for tool, eff in items:
                 out[f"{server}_{tool}"] = eff
             continue
+        if cap == "edit" and protect:
+            edit = dict(rule) if isinstance(rule, dict) else {"*": rule}
+            for p in protect:
+                s = str(p).rstrip("/")
+                edit[s] = "deny"
+                edit[s + "/*"] = "deny"
+            out["edit"] = edit
+            continue
         if cap == "read" and isinstance(rule, str):
             out[cap] = {"*": rule, **dict(env_policy(permissions))} if env_policy(permissions) else rule
         else:
             out[cap] = rule
+    if mcp_caps:
+        for server in mcp_servers:
+            if server not in mapped:
+                out[f"{server}_*"] = "deny"
     return out
 
 
-def render_agent(agent, v2):
+def render_agent(agent, v2, mcp_servers=(), protect=()):
     target = dict(agent.target(NAME))
     fm = {"description": agent.fm["description"], "mode": agent.fm["role"]}
     if v2 and "temperature" in target:
@@ -146,7 +178,8 @@ def render_agent(agent, v2):
         # v1's compatibility loader drops `#variant`, so do not ship one there.
         fm["model"] = model if v2 else model.split("#", 1)[0]
     if "permissions" in agent.fm:
-        fm["permissions" if v2 else "permission"] = permission_rules(agent.fm["permissions"], v2)
+        fm["permissions" if v2 else "permission"] = permission_rules(
+            agent.fm["permissions"], v2, mcp_servers, protect)
     return render_frontmatter(fm, agent.body)
 
 
@@ -337,8 +370,18 @@ def sync(ctx, source):
             log(NAME, "legacy eos-* files found without a manifest; not pruning them because ownership is unknown: "
                 + ", ".join(present))
     w = Writer(root, NAME, adopt_legacy=True)
+    if isinstance(mcp.get("servers"), dict):
+        servers = [k for k, v in mcp["servers"].items() if isinstance(v, dict)]
+    elif isinstance(mcp, dict):
+        servers = [k for k, v in mcp.items() if isinstance(v, dict)]
+    else:
+        servers = []
+    protect = (ctx.data, ctx.engine / "agents", ctx.engine / "adapters",
+               ctx.engine / "skills", ctx.engine / "commands", ctx.engine / "PRINCIPLES.md")
     for a in source.agents:
-        w.write(root / "agents" / f"{a.name}.md", render_agent(a, v2))
+        caps = a.fm.get("permissions", {})
+        a_protect = protect if any(c.startswith("mcp:") for c in caps) else ()
+        w.write(root / "agents" / f"{a.name}.md", render_agent(a, v2, servers, a_protect))
     for c in source.commands:
         w.write(root / "commands" / f"{c.name}.md", render_command(c, v2))
     for s in source.skills:

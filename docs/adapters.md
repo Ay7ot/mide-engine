@@ -86,9 +86,13 @@ tool-name mapping note.
   Add one map per MCP server a read-only agent can see. The current read-only
   agents restrict the `mide-memory` server: the researcher keeps
   `record_research`, the architect keeps `record_decision`, the others get read
-  tools only. Other MCP servers are outside this gate unless you add their map.
+  tools only. An agent with any `mcp:` map also denies every configured server
+  it did not map. OpenCode regenerates those denies at sync, so re-run
+  `mide sync` after adding a server; Claude uses one `mcp__.*` hook. Agents with
+  an `mcp:` map also get edit denies for the data root and engine source dirs.
   `mcp:` maps are rejected on primary agents because Claude output styles do not
-  run subagent hooks.
+  run subagent hooks. Claude installs the guard at `hooks/mide_guard.py` and
+  points the generated hooks there.
 - **Never clobber user files.** Always write through `Writer`. Use
   `adopt_legacy=True` only when migrating from an older install of ours.
 - **Merge shared configs, do not replace them.** `load_json` (with `jsonc=True`

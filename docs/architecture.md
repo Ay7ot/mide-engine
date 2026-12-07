@@ -160,7 +160,11 @@ reviewer still judges evidence rather than a summary.
 - Read-only agents have a per-server MCP tool allowlist. The current maps
   restrict `mide-memory`: the read tools plus at most one permitted write tool.
   The researcher keeps `record_research`; the architect keeps `record_decision`.
-  Add a map for any other MCP server they can see.
+  An agent with any `mcp:` map also denies every configured server it did not
+  map. OpenCode regenerates those denies at sync; Claude uses one `mcp__.*` hook.
+  Agents with an `mcp:` map also get edit denies for the data root and engine
+  source dirs. The Claude guard is installed under the Claude config, not the
+  engine path.
 - Privileged operations (prod deploy, destructive migrations, irreversible data
   ops) require explicit human approval.
 - The data repo is expected to be private; treat it as sensitive by default.
