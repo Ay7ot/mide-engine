@@ -114,8 +114,13 @@ map `mide-memory`; any other server is denied until the operator maps it.
   Servers supplied by a config layer `mide sync` does not read are not enumerated.
 - OpenCode's own path matching is the editor's. Live check (OpenCode v2.4.3,
   2026-12-08): the architect was refused on an absolute workspace path, a
-  mixed-case `.CLAUDE` path and a relative `.claude/agents` path. The refusal is
-  the evidence; the matching mechanism is not asserted.
+  mixed-case `.CLAUDE` path, a relative `.claude/agents` path, and the
+  `.opencode/agents` and `.opencode/agent` paths. The refusal is the evidence;
+  the matching mechanism is not asserted.
+- The guard's allow matching is case-sensitive and not unicode-normalized while
+  deny and protect are. On a case-insensitive volume a case-varied allowed path
+  is over-blocked, never under-blocked. Scoped allow globs must match the raw,
+  absolute and resolved forms, so prefer `*.md` or absolute patterns.
 - The tester keeps full shell and task access. Its edit is limited by the
   protect list, but shell can still write those paths. Its MCP allowlist is a
   boundary on the MCP channel, not on shell or subagents. That is pre-existing
@@ -129,6 +134,11 @@ map `mide-memory`; any other server is denied until the operator maps it.
 - The installed guard is byte-compared by `mide health` against the engine copy.
   A shell-capable agent can still tamper with it; the check detects, it does not
   prevent. It covers the guard file only, not the generated agent files.
+- The guard's path checks are path-based. A hard link to a protected file has a
+  different path and resolves to itself, so an edit through the link is not
+  blocked. Creating one requires shell access, which among MCP-gated agents only
+  the shell-capable tester has; its shell trust is already recorded. A TOCTOU
+  window remains between the guard's resolution and the write.
 - `targets.<editor>` is a denylist in front of the editor frontmatter merge.
   Extend `TARGET_FORBIDDEN` when the editor adds an agent key.
 - The tester's shell can overwrite the installed Claude guard. That is

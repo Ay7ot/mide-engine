@@ -1235,8 +1235,8 @@ check("workspace agent definitions denied in V2",
 check("bare workspace agent paths denied in V2",
       all(any(r["action"] == "edit" and r["resource"] == g and r["effect"] == "deny"
               for r in ws_rules) for g in (".claude/agents/*", ".opencode/agents/*", ".opencode/agent/*")))
-check("OpenCode matcher denies the root-relative workspace agent path",
-      oc_match(".claude/agents/evil.md", ".claude/agents/*"))
+check("emitted rules deny the root-relative workspace agent path",
+      v2_effect(ws_rules, "edit", ".claude/agents/evil.md") == "deny")
 ws_v1 = oc.permission_rules(arch_perms_now, False, (), ["/data"])
 check("workspace agent definitions denied in V1",
       ws_v1["edit"].get("*/.claude/agents/*") == "deny" and ws_v1["edit"].get("*/.opencode/agent/*") == "deny")
@@ -1624,6 +1624,35 @@ with tempfile.TemporaryDirectory() as t:
     w = Writer(root, "test")
     w.write(generated, "new")
     check("generated symlink is not followed", outside.read_text() == "keep")
+
+print("test_adapters: Claude guard health branches")
+import io  # noqa: E402
+from contextlib import redirect_stdout  # noqa: E402
+from adapters.common import Context  # noqa: E402
+with tempfile.TemporaryDirectory() as t:
+    home = Path(t) / "home"
+    (home / ".claude" / "hooks").mkdir(parents=True)
+    data = Path(t) / "data"
+    data.mkdir()
+    engine = Path(t) / "engine"
+    (engine / "adapters/claude/hooks").mkdir(parents=True)
+    ctx = Context(engine=engine, data=data, python=sys.executable, home=home, env={})
+    (home / ".claude" / "hooks" / "mide_guard.py").write_text("x")
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        ca.health(ctx, src)
+    check("health says not compared when the engine guard is missing",
+          "present (not compared: engine copy missing)" in buf.getvalue(), buf.getvalue())
+    (engine / "adapters/claude/hooks/mide_guard.py").write_text("y")
+    (home / ".claude" / "hooks" / "mide_guard.py").chmod(0)
+    buf, code = io.StringIO(), 0
+    try:
+        with redirect_stdout(buf):
+            ca.health(ctx, src)
+    except SystemExit as exc:
+        code = exc.code
+    check("health reports an unreadable guard", "unreadable" in buf.getvalue(), buf.getvalue())
+    check("health exits nonzero on an unreadable guard", code == 1, code)
 
 print(f"\ntest_adapters: {passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

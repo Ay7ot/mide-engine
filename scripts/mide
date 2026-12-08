@@ -160,8 +160,10 @@ health_checks() {
   else
     log "  Memory DB: missing (auto-creates)"
   fi
-  mide_sync health all || log "  editor health check failed"
+  local rc=0
+  mide_sync health all || { log "  editor health check failed"; rc=1; }
   log "  Note: restart your editors to load new agents/skills/commands/MCP."
+  return $rc
 }
 
 # --- worktree subcommand ---

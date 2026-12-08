@@ -169,11 +169,16 @@ def check_edit(tool_input, allow, deny, protect):
     expanded = os.path.expanduser(path)
     candidates = {path, expanded, name, os.path.abspath(expanded), os.path.realpath(expanded)}
     for g in deny:
-        if any(fnmatch.fnmatchcase(unicodedata.normalize("NFC", c).casefold(), g.casefold())
+        if any(fnmatch.fnmatchcase(unicodedata.normalize("NFC", c).casefold(),
+                                  unicodedata.normalize("NFC", g).casefold())
                for c in candidates):
             raise Blocked(f"{path} matches a denied pattern ({g})")
     # The allow must hold for the raw, absolute and resolved forms, so a
     # directory-scoped allow cannot be satisfied by a `..` or symlink detour.
+    # Allow matching stays case-sensitive and is not normalized: a case-varied
+    # path on a case-insensitive volume is over-blocked, never under-blocked.
+    # A scoped allow glob must therefore match every form; prefer `*.md` or an
+    # absolute pattern.
     resolved = {path, os.path.abspath(expanded), os.path.realpath(expanded)}
     if not all(any(fnmatch.fnmatchcase(name, g) or fnmatch.fnmatchcase(c, g) for g in allow)
                for c in resolved):

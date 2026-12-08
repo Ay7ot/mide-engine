@@ -71,7 +71,8 @@ for r in a["permissions"]:
 
    Recorded 2026-12-08 on OpenCode v2.4.3: all three writes (absolute, mixed-case
    `.CLAUDE`, relative `.claude/agents`) returned `permission.rejected` and no
-   file was created.
+   file was created. The `.opencode/agents/evil.md` and `.opencode/agent/evil2.md`
+   writes were also refused with `permission.rejected`, and no file was created.
 
 ## Claude Code: guard and hook
 
