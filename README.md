@@ -217,7 +217,8 @@ researcher keeps only `record_research`; the architect keeps only
 also denies every configured server it did not map. OpenCode regenerates those
 denies at sync, so re-run `mide sync` after adding a server; Claude uses one
 `mcp__.*` hook. Agents with an `mcp:` map also get edit denies for the Mide data
-root, engine source dirs and both editor config dirs. Git stays read-only for them: push, reset, branch deletion, remote
+root, engine source dirs, both editor config dirs and workspace-local agent
+definitions. Git stays read-only for them: push, reset, branch deletion, remote
 changes and file-writing flags like `--output` are denied. The reviewer may run
 an allowlisted set of verification commands (tests, typecheck, lint, clean
 build, CI status) for evidence. The allowlist constrains the command string, not

@@ -156,8 +156,11 @@ def check_edit(tool_input, allow, deny, protect):
         if _inside(path, root):
             raise Blocked(f"{path} is inside a protected directory ({root})")
     name = path.rsplit("/", 1)[-1]
+    # Deny globs also match the absolute and resolved forms, so a relative path
+    # or a symlink cannot sidestep a pattern written against the real location.
+    candidates = {path, name, os.path.abspath(path), os.path.realpath(path)}
     for g in deny:
-        if fnmatch.fnmatchcase(name, g) or fnmatch.fnmatchcase(path, g):
+        if any(fnmatch.fnmatchcase(c, g) for c in candidates):
             raise Blocked(f"{path} matches a denied pattern ({g})")
     if not any(fnmatch.fnmatchcase(name, g) or fnmatch.fnmatchcase(path, g) for g in allow):
         raise Blocked("this agent may only edit files matching: " + ", ".join(allow or ["(none)"]))

@@ -21,8 +21,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from adapters.common import (LEGACY_MCP_NAME, MCP_NAME, MCP_SERVER_RE, MCP_TOOL_RE, Writer,
-                             atomic_write_json, grants, load_json, log, write_text_if_changed)
+from adapters.common import (LEGACY_MCP_NAME, MCP_NAME, MCP_SERVER_RE, MCP_TOOL_RE,
+                             WORKSPACE_AGENT_DENY, Writer, atomic_write_json, grants,
+                             load_json, log, write_text_if_changed)
 
 NAME = "claude"
 BLOCK_BEGIN = "<!-- BEGIN Mide (managed by `mide sync-claude`; edits inside this block are overwritten) -->"
@@ -109,10 +110,11 @@ def translate_permissions(perm, py, protect=(), guard=GUARD):
         return disallowed, hooks
 
     edit = perm.get("edit", "allow")
+    ws_deny = list(WORKSPACE_AGENT_DENY) if protect else []
     if isinstance(edit, dict):
         rules = {k: v for k, v in edit.items() if k != "*"}
         allow = [k for k, v in rules.items() if grants(v)]
-        deny = [k for k, v in rules.items() if not grants(v)]
+        deny = [k for k, v in rules.items() if not grants(v)] + ws_deny
         if not grants(edit.get("*", "allow")):
             if allow:
                 hooks.append(("Edit|Write|NotebookEdit",
@@ -125,7 +127,7 @@ def translate_permissions(perm, py, protect=(), guard=GUARD):
         disallowed += ["Edit", "Write", "NotebookEdit"]
     elif protect:
         hooks.append(("Edit|Write|NotebookEdit",
-                      _guard_cmd(py, "edit", allow=["*"], protect=protect)))
+                      _guard_cmd(py, "edit", allow=["*"], deny=ws_deny, protect=protect)))
 
     bash = perm.get("bash", "allow")
     if isinstance(bash, dict):
@@ -515,7 +517,13 @@ def health(ctx, source):
         current = "(settings.json unreadable)"
     print(f"[mide]   Claude Lead style: {'present' if style else 'missing'}, default outputStyle: {current}")
     guard = cdir / "hooks" / "mide_guard.py"
-    print(f"[mide]   Claude guard: {'present' if guard.is_file() else 'missing (run mide sync-claude)'}")
+    engine_guard = ctx.engine / "adapters/claude/hooks/mide_guard.py"
+    if not guard.is_file():
+        print("[mide]   Claude guard: missing (run mide sync-claude)")
+    elif engine_guard.is_file() and guard.read_bytes() != engine_guard.read_bytes():
+        print("[mide]   Claude guard: MISMATCH (installed guard differs from the engine; run mide sync-claude)")
+    else:
+        print("[mide]   Claude guard: present")
     try:
         entry = read_mcp(cj)
     except SystemExit:

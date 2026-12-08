@@ -9,7 +9,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from adapters.common import (LEGACY_MCP_NAME, MCP_NAME, MCP_SERVER_RE, MCP_TOOL_RE, Writer,
+from adapters.common import (LEGACY_MCP_NAME, MCP_NAME, MCP_SERVER_RE, MCP_TOOL_RE,
+                             TARGET_FORBIDDEN, WORKSPACE_AGENT_DENY, Writer,
                              atomic_write_json, load_json, log, render_frontmatter)
 
 NAME = "opencode"
@@ -137,6 +138,8 @@ def permission_rules(permissions, v2, mcp_servers=(), protect=()):
                 s = str(p).rstrip("/")
                 rules.append({"action": "edit", "resource": s, "effect": "deny"})
                 rules.append({"action": "edit", "resource": s + "/*", "effect": "deny"})
+            rules.extend({"action": "edit", "resource": g, "effect": "deny"}
+                         for g in WORKSPACE_AGENT_DENY)
         rules.extend({"action": "read", "resource": res, "effect": eff}
                      for res, eff in env_policy(permissions))
         if not rules:
@@ -169,6 +172,8 @@ def permission_rules(permissions, v2, mcp_servers=(), protect=()):
             s = str(p).rstrip("/")
             e[s] = "deny"
             e[s + "/*"] = "deny"
+        for g in WORKSPACE_AGENT_DENY:
+            e[g] = "deny"
         out["edit"] = e
     if mcp_caps:
         for server in mcp_servers:
@@ -180,8 +185,17 @@ def permission_rules(permissions, v2, mcp_servers=(), protect=()):
     return out
 
 
+def _checked_target(item):
+    """Editor settings for an item, rejecting protocol keys (defense in depth)."""
+    target = dict(item.target(NAME))
+    bad = TARGET_FORBIDDEN & set(target)
+    if bad:
+        raise SystemExit(f"[mide]   FAIL: targets.{NAME}: keys {sorted(bad)} are not allowed")
+    return target
+
+
 def render_agent(agent, v2, mcp_servers=(), protect=()):
-    target = dict(agent.target(NAME))
+    target = _checked_target(agent)
     fm = {"description": agent.fm["description"], "mode": agent.fm["role"]}
     if v2 and "temperature" in target:
         # V2 shapes this as a request overlay (its runner does not send it yet).
@@ -198,7 +212,7 @@ def render_agent(agent, v2, mcp_servers=(), protect=()):
 
 
 def render_command(cmd, v2):
-    target = dict(cmd.target(NAME))
+    target = _checked_target(cmd)
     if v2 and "subtask" in target:
         # `subtask` is the deprecated V1 alias; V2 wins if both are present.
         target.setdefault("subagent", target.pop("subtask"))
@@ -210,8 +224,9 @@ def render_command(cmd, v2):
 def render_skill(skill):
     if "targets" not in skill.fm:
         return skill.path.read_bytes()  # byte-identical pass-through
+    target = _checked_target(skill)
     fm = {k: v for k, v in skill.fm.items() if k != "targets"}
-    fm.update(skill.target(NAME))
+    fm.update(target)
     return render_frontmatter(fm, skill.body)
 
 

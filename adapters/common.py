@@ -29,7 +29,13 @@ EFFECTS = ("allow", "ask", "deny")
 MCP_SERVER_RE = re.compile(r"[a-z0-9][a-z0-9._-]*\Z")
 MCP_TOOL_RE = re.compile(r"[a-z][a-z0-9_-]*\Z")
 TARGET_FORBIDDEN = {"permission", "permissions", "tools", "mode", "name",
-                    "description", "role", "prompt", "system"}
+                    "description", "role", "prompt", "system", "hooks",
+                    "disallowedTools", "allowedTools", "toolSettings"}
+# Workspace-local agent definitions. Both editors load project-level agents, so a
+# read-only agent must not be able to plant or rewrite one there either.
+WORKSPACE_AGENT_DENY = ("*/.claude/agents", "*/.claude/agents/*",
+                        "*/.opencode/agents", "*/.opencode/agents/*",
+                        "*/.opencode/agent", "*/.opencode/agent/*")
 
 AGENT_KEYS = {"name", "description", "role", "model_tier", "permissions", "targets"}
 COMMAND_KEYS = {"description", "targets"}

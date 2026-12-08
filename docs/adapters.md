@@ -91,8 +91,8 @@ tool-name mapping note.
   tools only. An agent with any `mcp:` map also denies every configured server
   it did not map. OpenCode regenerates those denies at sync, so re-run
   `mide sync` after adding a server; Claude uses one `mcp__.*` hook. Agents with
-  an `mcp:` map also get edit denies for the data root, engine source dirs and
-  both editor config dirs.
+  an `mcp:` map also get edit denies for the data root, engine source dirs, both
+  editor config dirs and workspace-local agent definitions.
   `mcp:` maps are rejected on primary agents because Claude output styles do not
   run subagent hooks. Claude installs the guard at `hooks/mide_guard.py` and
   points the generated hooks there.

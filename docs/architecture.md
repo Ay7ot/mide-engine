@@ -163,7 +163,7 @@ reviewer still judges evidence rather than a summary.
   An agent with any `mcp:` map also denies every configured server it did not
   map. OpenCode regenerates those denies at sync; Claude uses one `mcp__.*` hook.
   Agents with an `mcp:` map also get edit denies for the data root, engine
-  source dirs and both editor config dirs. The Claude guard is installed under
+  source dirs, both editor config dirs and workspace-local agent definitions. The Claude guard is installed under
   the Claude config, not the engine path.
 - Privileged operations (prod deploy, destructive migrations, irreversible data
   ops) require explicit human approval.

@@ -52,9 +52,11 @@ map `mide-memory`; any other server is denied until the operator maps it.
    so OpenCode regenerates the configured-server denies.
 5. Agents that opt into the MCP allowlist also get edit denies for the data root,
    the engine source dirs (`agents`, `adapters`, `skills`, `commands`,
-   `PRINCIPLES.md`) and both editor config dirs. This closes the OpenCode
-   architect direct-markdown path and the cross-editor self-definition path for
-   the user-level config dirs; workspace-local definitions remain a follow-up.
+   `PRINCIPLES.md`), both editor config dirs and workspace-local agent
+   definitions (`.claude/agents`, `.opencode/agents`, `.opencode/agent`). This
+   closes the OpenCode architect direct-markdown path and the cross-editor
+   self-definition path. Workspace settings files outside the agent dirs remain
+   writable; that is a documented limit.
 6. The Claude guard is installed into the Claude config at
    `hooks/mide_guard.py` and the generated hooks reference that path. If the
    path exists but Mide does not own it, sync fails closed.
@@ -113,9 +115,12 @@ map `mide-memory`; any other server is denied until the operator maps it.
 - A forced tool-call harness in each editor is still open. The manual runbook is
   `docs/runbooks/mcp-boundary-live-test.md`; it records the resolved rules, a
   model refusal and the guard tests. The model refusal is not a forced call.
-- Workspace-local agent definitions (`.claude/agents`, `.opencode/agent`) are not
-  in the protect lists. Confirm the editors' precedence or extend the protect
-  paths per workspace.
+- Workspace-local agent definitions are now denied by glob in both editors.
+  Workspace editor settings files (for example `.claude/settings.local.json`)
+  are not protected; they are outside the agent-definition path.
+- The installed guard is hash-checked by `mide health` against the engine copy.
+  A shell-capable agent can still tamper with it; the check detects, it does not
+  prevent.
 - `targets.<editor>` is a denylist in front of the editor frontmatter merge.
   Extend `TARGET_FORBIDDEN` when the editor adds an agent key.
 - The tester's shell can overwrite the installed Claude guard. That is

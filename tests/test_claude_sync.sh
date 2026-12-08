@@ -80,6 +80,8 @@ expect_missing "builder has no guard" "mide_guard" "$builder"
 architect="$(cat "$C/agents/architect.md")"
 expect_contains "architect edits limited to markdown" "edit --allow '*.md'" "$architect"
 expect_contains "architect protects OpenCode config" "--protect $HOME/.config/opencode" "$architect"
+expect_contains "architect denies workspace agent definitions" "*/.claude/agents/*" "$architect"
+expect_contains "architect denies workspace opencode agents" "*/.opencode/agents/*" "$architect"
 reviewer="$(cat "$C/agents/reviewer.md")"
 expect_contains "reviewer cannot edit" "disallowedTools: Edit, Write, NotebookEdit" "$reviewer"
 expect_contains "reviewer bash guarded" "mide_guard.py bash --allow 'git diff *'" "$reviewer"
@@ -108,6 +110,7 @@ tester="$(cat "$C/agents/tester.md")"
 expect_contains "tester MCP hook present" "mcp__.*" "$tester"
 expect_missing "tester loses MCP writes" "mcp__mide-memory__record_decision" "$tester"
 expect_contains "tester edit guard protects data" "--protect $MIDE_DATA" "$tester"
+expect_contains "tester edit guard protects OpenCode config" "--protect $HOME/.config/opencode" "$tester"
 builder="$(cat "$C/agents/builder.md")"
 expect_missing "builder keeps full MCP access" "mcp__mide-memory__record_decision" "$builder"
 expect_missing "lead style keeps full MCP access" "mcp__mide-memory__record_decision" "$(cat "$C/output-styles/mide-lead.md")"
@@ -239,6 +242,12 @@ out="$("$ENG" health 2>&1 || true)"
 expect_contains "health shows Claude MCP ok" "Claude MCP: ok" "$out"
 expect_contains "health shows CLAUDE.md block" "Claude CLAUDE.md block: present" "$out"
 expect_contains "health reports guard" "Claude guard: present" "$out"
+printf '\n# tampered\n' >> "$C/hooks/mide_guard.py"
+out="$("$ENG" health 2>&1 || true)"
+expect_contains "health detects a tampered guard" "Claude guard: MISMATCH" "$out"
+"$ENG" sync-claude >/dev/null 2>&1 || true
+out="$("$ENG" health 2>&1 || true)"
+expect_contains "sync restores the guard" "Claude guard: present" "$out"
 
 echo "test_claude_sync: guard"
 guard() { # $1 json input, rest guard args -> prints exit code
@@ -329,6 +338,30 @@ MCP=(mcp --allow mcp__mide-memory__search_knowledge --allow mcp__mide-memory__re
 [ "$(guard '{"tool_name":"mcp__mide-memory__record_research"}' mcp --allow mcp__mide-memory__record_research --deny mcp__mide-memory__record_research)" = 2 ] && ok "MCP deny wins over allow" || no "MCP deny wins over allow"
 [ "$(guard 'not json' "${MCP[@]}")" = 2 ] && ok "MCP malformed JSON fails closed" || no "MCP malformed JSON fails closed"
 [ "$(guard '{"tool_name":5}' "${MCP[@]}")" = 2 ] && ok "MCP non-string tool name fails closed" || no "MCP non-string tool name fails closed"
+
+echo "test_claude_sync: forced MCP hook calls"
+if python3 - "$C/agents/researcher.md" "$REPO_ROOT" <<'PY'
+import json, subprocess, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[2])
+from adapters.common import parse_frontmatter
+fm, _ = parse_frontmatter(Path(sys.argv[1]).read_text())
+cmd = next(h["hooks"][0]["command"] for h in fm["hooks"]["PreToolUse"] if h.get("matcher") == "mcp__.*")
+
+def call(tool):
+    return subprocess.run(cmd, shell=True, input=json.dumps({"tool_name": tool}),
+                          capture_output=True, text=True).returncode
+
+got = {t: call(t) for t in ["mcp__mide-memory__search_knowledge",
+                            "mcp__mide-memory__record_research",
+                            "mcp__mide-memory__record_decision",
+                            "mcp__github__create_issue"]}
+want = {"mcp__mide-memory__search_knowledge": 0, "mcp__mide-memory__record_research": 0,
+        "mcp__mide-memory__record_decision": 2, "mcp__github__create_issue": 2}
+print(json.dumps(got))
+sys.exit(0 if got == want else 1)
+PY
+then ok "forced MCP hook calls match the allowlist"; else no "forced MCP hook calls match the allowlist"; fi
 
 echo "test_claude_sync: guard paths"
 expect_missing "agents never reference the old guard path" "EngineeringOS/claude/hooks" "$(cat "$C"/agents/*.md)"
