@@ -149,7 +149,9 @@ with tempfile.TemporaryDirectory() as t:
     check("a list-valued permission rule is rejected, not stringified",
           "must be one of" in (raises(lambda: load_source(mide)) or ""))
     (mide / "agents" / "builder.md").write_text(
-        (ROOT / "agents" / "builder.md").read_text().replace("  opencode:\n    temperature:", "  opencode:\n    - temperature:", 1))
+        (ROOT / "agents" / "builder.md").read_text().replace(
+            "targets:\n  opencode:\n    model: opencode-go/subq-savant-1.4-free#high\n    temperature: 0.2",
+            "targets:\n  opencode: 5", 1))
     check("a non-map targets entry rejected", "map of editor" in (raises(lambda: load_source(mide)) or ""))
     (mide / "agents" / "builder.md").write_text(
         (ROOT / "agents" / "builder.md").read_text().replace(
@@ -487,22 +489,23 @@ def legacy(selector):
     return selector.split("#", 1)[0]
 
 
+# 2026-12-08: subagents run on SubQ Savant with their tier's effort variant.
+SAVANT = "opencode-go/subq-savant-1.4-free"
 MODEL_DELTAS = {name: legacy(model) for name, model in {
-    "lead": TIER_MODEL["deep"], "architect": TIER_MODEL["deep"],
-    "reviewer": TIER_MODEL["deep"], "security": TIER_MODEL["deep"],
-    "builder": TIER_MODEL["standard"],
-    "researcher": TIER_MODEL["standard"], "tester": TIER_MODEL["standard"],
-    "explorer": TIER_MODEL["fast"],
+    "lead": TIER_MODEL["deep"],
+    "architect": f"{SAVANT}#max", "reviewer": f"{SAVANT}#max", "security": f"{SAVANT}#max",
+    "builder": f"{SAVANT}#high", "researcher": f"{SAVANT}#high", "tester": f"{SAVANT}#high",
+    "explorer": SAVANT,
 }.items()}
 
 
 def with_model(fm, model):
-    """Fixture fm plus 'model', where the renderer emits it (before permission)."""
+    """Fixture fm plus 'model', where the renderer emits it (before temperature or permission)."""
     out, placed = {}, False
     for k, v in fm.items():
         if k == "model":
             continue
-        if k == "permission" and not placed:
+        if k in ("temperature", "permission") and not placed:
             out["model"] = model
             placed = True
         out[k] = v
@@ -1348,9 +1351,15 @@ cmd_bad = [c.name for c in src.commands
 check("commands use `subagent` in v2 and keep `subtask` in v1", not cmd_bad, cmd_bad)
 check("v2 keeps the effort variant, v1 strips it",
       parse_frontmatter(oc.render_agent(next(a for a in src.agents if a.name == "builder"), v2=True))[0]["model"]
-      == TIER_MODEL["standard"]
+      == f"{SAVANT}#high"
       and parse_frontmatter(oc.render_agent(next(a for a in src.agents if a.name == "builder"), v2=False))[0]["model"]
-      == legacy(TIER_MODEL["standard"]))
+      == SAVANT)
+check("all subagents run on SubQ Savant",
+      {parse_frontmatter(oc.render_agent(a, v2=False))[0]["model"]
+       for a in src.subagents()} == {SAVANT})
+check("the lead keeps its tier model",
+      parse_frontmatter(oc.render_agent(next(a for a in src.agents if a.name == "lead"), v2=False))[0]["model"]
+      == legacy(TIER_MODEL["deep"]))
 
 print("test_adapters: OpenCode install (sandbox HOME)")
 with tempfile.TemporaryDirectory() as t:

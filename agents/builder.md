@@ -18,6 +18,7 @@ permissions:
   external_directory: allow
 targets:
   opencode:
+    model: opencode-go/subq-savant-1.4-free#high
     temperature: 0.2
 ---
 You are the Builder Agent of Mide. You implement an approved change and prove it works.

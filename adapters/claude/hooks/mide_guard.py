@@ -144,7 +144,11 @@ def check_mcp(tool_name, allow, deny):
 
 
 def _inside(path, root):
-    path, root = os.path.realpath(path), os.path.realpath(os.path.expanduser(root))
+    # Casefold both sides: on a case-insensitive filesystem (macOS APFS by
+    # default) a mixed-case path reaches the same file, and realpath does not
+    # canonicalise case. Over-matching on a case-sensitive volume is fail-closed.
+    path = os.path.realpath(path).casefold()
+    root = os.path.realpath(os.path.expanduser(root)).casefold()
     return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
 
 
@@ -160,7 +164,7 @@ def check_edit(tool_input, allow, deny, protect):
     # or a symlink cannot sidestep a pattern written against the real location.
     candidates = {path, name, os.path.abspath(path), os.path.realpath(path)}
     for g in deny:
-        if any(fnmatch.fnmatchcase(c, g) for c in candidates):
+        if any(fnmatch.fnmatchcase(c.casefold(), g.casefold()) for c in candidates):
             raise Blocked(f"{path} matches a denied pattern ({g})")
     if not any(fnmatch.fnmatchcase(name, g) or fnmatch.fnmatchcase(path, g) for g in allow):
         raise Blocked("this agent may only edit files matching: " + ", ".join(allow or ["(none)"]))

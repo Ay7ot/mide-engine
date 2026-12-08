@@ -88,6 +88,7 @@ permissions:
     record_research: allow
 targets:
   opencode:
+    model: opencode-go/subq-savant-1.4-free#high
     temperature: 0.2
 ---
 You are the Researcher Agent of Mide. You answer a question from primary sources and persist what is reusable.

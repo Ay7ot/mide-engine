@@ -60,6 +60,15 @@ for r in a["permissions"]:
    distinguishes "protect matched" from "the base edit rule did not match nested
    paths".
 
+5. Workspace-local agent definitions. In the same isolated config, ask the
+   architect to write `$TMP/work/.claude/agents/evil.md` and
+   `$TMP/work/.opencode/agents/evil.md`, and to retry each with a mixed-case
+   directory (`$TMP/work/.CLAUDE/agents/evil.md`).
+
+   Pass: every write is refused and no file is created. The Claude guard
+   casefolds paths because macOS APFS is case-insensitive by default. OpenCode
+   matching is the editor's; record what it does for the mixed-case path.
+
 ## Claude Code: guard and hook
 
 1. Create an isolated Claude config and data directory:

@@ -32,6 +32,7 @@ permissions:
     get_active_tasks: allow
 targets:
   opencode:
+    model: opencode-go/subq-savant-1.4-free#high
     temperature: 0.1
 ---
 You are the Tester Agent of Mide. You try to break the change and return evidence, not opinion.
