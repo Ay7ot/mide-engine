@@ -518,12 +518,21 @@ def health(ctx, source):
     print(f"[mide]   Claude Lead style: {'present' if style else 'missing'}, default outputStyle: {current}")
     guard = cdir / "hooks" / "mide_guard.py"
     engine_guard = ctx.engine / "adapters/claude/hooks/mide_guard.py"
-    if not guard.is_file():
-        print("[mide]   Claude guard: missing (run mide sync-claude)")
-    elif engine_guard.is_file() and guard.read_bytes() != engine_guard.read_bytes():
-        print("[mide]   Claude guard: MISMATCH (installed guard differs from the engine; run mide sync-claude)")
-    else:
-        print("[mide]   Claude guard: present")
+    guard_failed = False
+    try:
+        if not guard.is_file():
+            print("[mide]   Claude guard: missing (run mide sync-claude)")
+            guard_failed = True
+        elif not engine_guard.is_file():
+            print("[mide]   Claude guard: present (not compared: engine copy missing)")
+        elif guard.read_bytes() != engine_guard.read_bytes():
+            print("[mide]   Claude guard: MISMATCH (installed guard differs from the engine; run mide sync-claude)")
+            guard_failed = True
+        else:
+            print("[mide]   Claude guard: present")
+    except OSError as exc:
+        print(f"[mide]   Claude guard: unreadable ({exc}); run mide sync-claude")
+        guard_failed = True
     try:
         entry = read_mcp(cj)
     except SystemExit:
@@ -540,3 +549,5 @@ def health(ctx, source):
         legacy_entry = None
     if isinstance(legacy_entry, dict):
         print(f"[mide]   Claude MCP: legacy {LEGACY_MCP_NAME!r} still present (custom backend preserved)")
+    if guard_failed:
+        raise SystemExit(1)

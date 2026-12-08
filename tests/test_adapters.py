@@ -1232,6 +1232,11 @@ ws_rules = oc.permission_rules(arch_perms_now, True, (), ["/data"])
 check("workspace agent definitions denied in V2",
       all(any(r["action"] == "edit" and r["resource"] == g and r["effect"] == "deny"
               for r in ws_rules) for g in ("*/.claude/agents/*", "*/.opencode/agents/*")))
+check("bare workspace agent paths denied in V2",
+      all(any(r["action"] == "edit" and r["resource"] == g and r["effect"] == "deny"
+              for r in ws_rules) for g in (".claude/agents/*", ".opencode/agents/*", ".opencode/agent/*")))
+check("OpenCode matcher denies the root-relative workspace agent path",
+      oc_match(".claude/agents/evil.md", ".claude/agents/*"))
 ws_v1 = oc.permission_rules(arch_perms_now, False, (), ["/data"])
 check("workspace agent definitions denied in V1",
       ws_v1["edit"].get("*/.claude/agents/*") == "deny" and ws_v1["edit"].get("*/.opencode/agent/*") == "deny")
@@ -1301,6 +1306,11 @@ res_mcp = [h for h in res_hooks if h[0] == "mcp__.*"]
 check("Claude researcher gets one MCP hook", len(res_mcp) == 1, res_mcp)
 check("Claude MCP hook covers every server",
       bool(res_mcp) and res_mcp[0][0] == "mcp__.*")
+_, scalar_hooks = ca.translate_permissions({"edit": "allow", "mcp:mide-memory": {"*": "deny"}},
+                                           "py", protect=["/data"])
+scalar_edit = next((h[1] for h in scalar_hooks if h[0] == "Edit|Write|NotebookEdit"), "")
+check("scalar edit allow still gets the workspace deny and protect",
+      "--deny '*/.claude/agents/*'" in scalar_edit and "--protect /data" in scalar_edit, scalar_edit)
 _, deny_hooks = ca.translate_permissions({"mcp:github": {"*": "deny"}}, "py")
 deny_mcp = next((h[1] for h in deny_hooks if h[0] == "mcp__.*"), None)
 check("Claude all-deny MCP map gets a hook", deny_mcp is not None)
@@ -1357,6 +1367,12 @@ check("v2 keeps the effort variant, v1 strips it",
 check("all subagents run on SubQ Savant",
       {parse_frontmatter(oc.render_agent(a, v2=False))[0]["model"]
        for a in src.subagents()} == {SAVANT})
+v2_models = {a.name: parse_frontmatter(oc.render_agent(a, v2=True))[0].get("model")
+             for a in src.subagents()}
+check("every subagent keeps its effort variant in V2", v2_models == {
+    "architect": f"{SAVANT}#max", "reviewer": f"{SAVANT}#max", "security": f"{SAVANT}#max",
+    "builder": f"{SAVANT}#high", "researcher": f"{SAVANT}#high", "tester": f"{SAVANT}#high",
+    "explorer": SAVANT}, v2_models)
 check("the lead keeps its tier model",
       parse_frontmatter(oc.render_agent(next(a for a in src.agents if a.name == "lead"), v2=False))[0]["model"]
       == legacy(TIER_MODEL["deep"]))

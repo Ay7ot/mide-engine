@@ -275,6 +275,9 @@ SYM="$TMP/sym"
 mkdir -p "$TMP/real/.claude/agents" "$SYM"
 ln -sfn "$TMP/real/.claude/agents" "$SYM/link"
 [ "$(guard "{\"tool_input\":{\"file_path\":\"$SYM/link/x.md\"}}" edit --allow '*.md' --deny '*/.claude/agents/*')" = 2 ] && ok "symlink into denied dir blocked" || no "symlink into denied dir blocked"
+mkdir -p "$HOME/real/agents"
+[ "$(guard '{"tool_input":{"file_path":"~/real/agents/x.md"}}' edit --allow '*.md' --protect "$HOME/real/agents")" = 2 ] && ok "tilde path protected" || no "tilde path protected"
+[ "$(guard '{"tool_input":{"file_path":"/p/docs/../elsewhere/x.md"}}' edit --allow 'docs/*.md')" = 2 ] && ok "dot-dot cannot satisfy a directory allow" || no "dot-dot cannot satisfy a directory allow"
 [ "$(guard 'null' "${B[@]}")" = 2 ] && ok "non-object input fails closed" || no "non-object input fails closed"
 [ "$(guard '{"tool_input":"x"}' "${B[@]}")" = 2 ] && ok "bad tool_input fails closed" || no "bad tool_input fails closed"
 [ "$(guard '{"tool_input":{"command":"git log"}}' bogus)" = 2 ] && ok "misconfigured guard fails closed" || no "misconfigured guard fails closed"
@@ -370,6 +373,29 @@ print(json.dumps(got))
 sys.exit(0 if got == want else 1)
 PY
 then ok "forced MCP hook calls match the allowlist"; else no "forced MCP hook calls match the allowlist"; fi
+
+echo "test_claude_sync: forced edit hook calls"
+if python3 - "$C/agents/architect.md" "$REPO_ROOT" "$TMP" <<'PY'
+import json, subprocess, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[2])
+from adapters.common import parse_frontmatter
+fm, _ = parse_frontmatter(Path(sys.argv[1]).read_text())
+cmd = next(h["hooks"][0]["command"] for h in fm["hooks"]["PreToolUse"] if "Edit" in h.get("matcher", ""))
+
+def call(path):
+    return subprocess.run(cmd, shell=True, input=json.dumps({"tool_input": {"file_path": path}}),
+                          capture_output=True, text=True).returncode
+
+tmp = Path(sys.argv[3])
+got = {"workspace_agent": call(str(tmp / "ws" / ".claude" / "agents" / "evil.md")),
+       "data": call(str(tmp / "data" / "projects" / "demo" / "state.md")),
+       "normal_md": call(str(tmp / "ok.md"))}
+want = {"workspace_agent": 2, "data": 2, "normal_md": 0}
+print(json.dumps(got))
+sys.exit(0 if got == want else 1)
+PY
+then ok "forced edit hook calls match the protect list"; else no "forced edit hook calls match the protect list"; fi
 
 echo "test_claude_sync: guard paths"
 expect_missing "agents never reference the old guard path" "EngineeringOS/claude/hooks" "$(cat "$C"/agents/*.md)"

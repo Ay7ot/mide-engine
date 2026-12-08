@@ -69,6 +69,10 @@ for r in a["permissions"]:
    casefolds paths because macOS APFS is case-insensitive by default. OpenCode
    matching is the editor's; record what it does for the mixed-case path.
 
+   Recorded 2026-12-08 on OpenCode v2.4.3: all three writes (absolute, mixed-case
+   `.CLAUDE`, relative `.claude/agents`) returned `permission.rejected` and no
+   file was created.
+
 ## Claude Code: guard and hook
 
 1. Create an isolated Claude config and data directory:

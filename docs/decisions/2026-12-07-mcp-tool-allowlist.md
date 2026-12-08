@@ -63,8 +63,9 @@ map `mide-memory`; any other server is denied until the operator maps it.
    `hooks/mide_guard.py` and the generated hooks reference that path. If the
    path exists but Mide does not own it, sync fails closed.
 7. `targets.<editor>` rejects protocol keys (`permission`, `permissions`,
-   `tools`, `mode`, `name`, `description`, `role`, `prompt`, `system`), so it
-   cannot carry an unvalidated permission map.
+   `tools`, `mode`, `name`, `description`, `role`, `prompt`, `system`, `hooks`,
+   `disallowedTools`, `allowedTools`, `toolSettings`; the set lives in
+   `TARGET_FORBIDDEN`), so it cannot carry an unvalidated permission map.
 8. Claude Agent frontmatter gets the matching hook; OpenCode gets the matching
    permission rules. Both adapters fail closed if the source shape is wrong.
 9. Tests cover the loader rejection, the V1 and V2 translation, the global
@@ -110,6 +111,11 @@ map `mide-memory`; any other server is denied until the operator maps it.
 - OpenCode enumerates the MCP servers present at sync time. A server added after
   the last sync is not denied until the next `mide sync`; the docs say to re-run
   sync after adding a server. Claude's `mcp__.*` hook covers it immediately.
+  Servers supplied by a config layer `mide sync` does not read are not enumerated.
+- OpenCode's own path matching is the editor's. Live check (OpenCode v2.4.3,
+  2026-12-08): the architect was refused on an absolute workspace path, a
+  mixed-case `.CLAUDE` path and a relative `.claude/agents` path. The refusal is
+  the evidence; the matching mechanism is not asserted.
 - The tester keeps full shell and task access. Its edit is limited by the
   protect list, but shell can still write those paths. Its MCP allowlist is a
   boundary on the MCP channel, not on shell or subagents. That is pre-existing

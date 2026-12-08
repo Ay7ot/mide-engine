@@ -32,6 +32,7 @@ import json
 import os
 import shlex
 import sys
+import unicodedata
 
 CONTROL = (";", "&", "|", "`", "$(", "$'", '$"', "${", "$@", ">", "<", "\n", "\r", "=(")
 
@@ -143,12 +144,15 @@ def check_mcp(tool_name, allow, deny):
         raise Blocked("this agent may only use: " + ", ".join(allow or ["no MCP tools"]))
 
 
+def _norm(path):
+    # NFC + casefold: APFS is case- and normalization-insensitive by default,
+    # and realpath canonicalises neither. Over-matching on a case-sensitive
+    # volume is fail-closed.
+    return unicodedata.normalize("NFC", os.path.realpath(os.path.expanduser(path))).casefold()
+
+
 def _inside(path, root):
-    # Casefold both sides: on a case-insensitive filesystem (macOS APFS by
-    # default) a mixed-case path reaches the same file, and realpath does not
-    # canonicalise case. Over-matching on a case-sensitive volume is fail-closed.
-    path = os.path.realpath(path).casefold()
-    root = os.path.realpath(os.path.expanduser(root)).casefold()
+    path, root = _norm(path), _norm(root)
     return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
 
 
@@ -162,11 +166,17 @@ def check_edit(tool_input, allow, deny, protect):
     name = path.rsplit("/", 1)[-1]
     # Deny globs also match the absolute and resolved forms, so a relative path
     # or a symlink cannot sidestep a pattern written against the real location.
-    candidates = {path, name, os.path.abspath(path), os.path.realpath(path)}
+    expanded = os.path.expanduser(path)
+    candidates = {path, expanded, name, os.path.abspath(expanded), os.path.realpath(expanded)}
     for g in deny:
-        if any(fnmatch.fnmatchcase(c.casefold(), g.casefold()) for c in candidates):
+        if any(fnmatch.fnmatchcase(unicodedata.normalize("NFC", c).casefold(), g.casefold())
+               for c in candidates):
             raise Blocked(f"{path} matches a denied pattern ({g})")
-    if not any(fnmatch.fnmatchcase(name, g) or fnmatch.fnmatchcase(path, g) for g in allow):
+    # The allow must hold for the raw, absolute and resolved forms, so a
+    # directory-scoped allow cannot be satisfied by a `..` or symlink detour.
+    resolved = {path, os.path.abspath(expanded), os.path.realpath(expanded)}
+    if not all(any(fnmatch.fnmatchcase(name, g) or fnmatch.fnmatchcase(c, g) for g in allow)
+               for c in resolved):
         raise Blocked("this agent may only edit files matching: " + ", ".join(allow or ["(none)"]))
 
 

@@ -33,7 +33,10 @@ TARGET_FORBIDDEN = {"permission", "permissions", "tools", "mode", "name",
                     "disallowedTools", "allowedTools", "toolSettings"}
 # Workspace-local agent definitions. Both editors load project-level agents, so a
 # read-only agent must not be able to plant or rewrite one there either.
-WORKSPACE_AGENT_DENY = ("*/.claude/agents", "*/.claude/agents/*",
+WORKSPACE_AGENT_DENY = (".claude/agents", ".claude/agents/*",
+                        ".opencode/agents", ".opencode/agents/*",
+                        ".opencode/agent", ".opencode/agent/*",
+                        "*/.claude/agents", "*/.claude/agents/*",
                         "*/.opencode/agents", "*/.opencode/agents/*",
                         "*/.opencode/agent", "*/.opencode/agent/*")
 
