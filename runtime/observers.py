@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import subprocess
+import time
 from datetime import datetime, timezone
 
 GIT_INTERVAL = 120
@@ -19,7 +20,7 @@ GIT_KINDS = ("dirty-tree", "behind-remote", "detached-head")
 GITHUB_KINDS = ("ci-red", "pr-waiting", "pr-conflict")
 
 
-def _run(cmd, cwd=None, timeout=20):
+def _run(cmd, cwd=None, timeout=15, env=None):
     try:
         proc = subprocess.run(
             cmd,
@@ -28,10 +29,15 @@ def _run(cmd, cwd=None, timeout=20):
             stderr=subprocess.PIPE,
             text=True,
             timeout=timeout,
+            env=env,
         )
         return proc.returncode, proc.stdout.strip(), proc.stderr.strip()
     except (OSError, subprocess.TimeoutExpired) as exc:
         return 127, "", str(exc)
+
+
+def _git_env():
+    return dict(os.environ, GIT_OPTIONAL_LOCKS="0")
 
 
 def _repo_name(repo):
@@ -60,7 +66,11 @@ def _age_hours(iso):
 def observe_git(repo):
     findings = []
     name = _repo_name(repo)
-    code, out, _ = _run(["git", "-C", repo, "status", "--porcelain"])
+    env = _git_env()
+    code, _, err = _run(["git", "-C", repo, "rev-parse", "--git-dir"], env=env)
+    if code != 0:
+        raise RuntimeError("not a git repository: %s (%s)" % (repo, err or "unknown"))
+    code, out, _ = _run(["git", "-C", repo, "status", "--porcelain"], env=env)
     if code == 0 and out:
         digest = hashlib.sha1(out.encode("utf-8")).hexdigest()[:12]
         findings.append(
@@ -75,9 +85,9 @@ def observe_git(repo):
                 "cost": 1,
             }
         )
-    code, out, _ = _run(["git", "-C", repo, "rev-list", "--count", "HEAD..@{u}"])
+    code, out, _ = _run(["git", "-C", repo, "rev-list", "--count", "HEAD..@{u}"], env=env)
     if code == 0 and out.isdigit() and int(out) > 0:
-        code_b, branch, _ = _run(["git", "-C", repo, "rev-parse", "--abbrev-ref", "HEAD"])
+        code_b, branch, _ = _run(["git", "-C", repo, "rev-parse", "--abbrev-ref", "HEAD"], env=env)
         branch = branch if code_b == 0 else "HEAD"
         findings.append(
             {
@@ -91,7 +101,7 @@ def observe_git(repo):
                 "cost": 1,
             }
         )
-    code, out, _ = _run(["git", "-C", repo, "rev-parse", "--abbrev-ref", "HEAD"])
+    code, out, _ = _run(["git", "-C", repo, "rev-parse", "--abbrev-ref", "HEAD"], env=env)
     if code == 0 and out == "HEAD":
         findings.append(
             {
@@ -111,6 +121,16 @@ def observe_git(repo):
 def observe_github(repo, gh_bin="gh"):
     findings = []
     name = _repo_name(repo)
+    code, out, err = _run(["git", "-C", repo, "remote", "get-url", "origin"], env=_git_env())
+    if code != 0:
+        raise RuntimeError("no origin remote: %s" % (err or repo))
+    remote = out.strip()
+    if not (
+        remote.startswith("git@github.com:")
+        or remote.startswith("https://github.com/")
+        or remote.startswith("ssh://git@github.com/")
+    ):
+        raise RuntimeError("origin is not github.com: %s" % remote)
     code, out, err = _run([gh_bin, "repo", "view", "--json", "nameWithOwner,defaultBranchRef"], cwd=repo)
     if code != 0:
         raise RuntimeError("gh repo view failed: %s" % (err or out or "unknown"))
@@ -188,7 +208,7 @@ def observe_github(repo, gh_bin="gh"):
     return findings
 
 
-def _repos_for(objective):
+def repos_for(objective):
     repos = list(objective.get("repos") or [])
     for entry in objective.get("schedule") or []:
         repo = entry.get("repo")
@@ -215,13 +235,20 @@ def _record(store, objective, repo, findings, kinds, ts, result):
     result["resolved"] += store.resolve_stale(repo, kinds, seen, ts, RESOLVE_TTL)
 
 
-def observe(store, policy, ts, force=False, gh_bin=None):
+def observe(store, policy, ts, force=False, gh_bin=None, budget_seconds=90):
     gh_bin = gh_bin or "gh"
+    deadline = time.time() + budget_seconds
     result = {"git": 0, "github": 0, "opportunities": 0, "resolved": 0, "errors": []}
     for objective in policy["objectives"]:
         if objective["status"] != "active":
             continue
-        for repo in _repos_for(objective):
+        if time.time() > deadline:
+            result["errors"].append({"source": "budget", "error": "observation budget exhausted"})
+            break
+        for repo in repos_for(objective):
+            if time.time() > deadline:
+                result["errors"].append({"source": "budget", "error": "observation budget exhausted"})
+                return result
             git_source = "git:%s" % repo
             if force or store.observer_due(git_source, GIT_INTERVAL, ts):
                 try:

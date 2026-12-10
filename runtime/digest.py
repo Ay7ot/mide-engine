@@ -30,7 +30,16 @@ def _clean(value):
 
 
 def _md(value):
-    text = _clean(value)
+    text = _clean(value).replace("\n", " ").replace("\t", " ")
+    kept = []
+    for char in text:
+        code = ord(char)
+        if code < 32 or 0x7F <= code <= 0x9F:
+            continue
+        if 0x200B <= code <= 0x200F or 0x2028 <= code <= 0x202E or code == 0xFEFF:
+            continue
+        kept.append(char)
+    text = "".join(kept)
     for char in ("\\", "|", "[", "]", "`", "*", "_", "<", ">"):
         text = text.replace(char, "\\" + char)
     return text
@@ -119,9 +128,9 @@ def render(store, day=None):
                 "- job %s, %s on %s: %s"
                 % (
                     job["id"],
-                    _clean(job["kind"]),
-                    _clean(job["objective"]),
-                    _clean(job.get("summary") or "no summary"),
+                    _md(job["kind"]),
+                    _md(job["objective"]),
+                    _md(job.get("summary") or "no summary"),
                 )
             )
         lines.append("")
@@ -131,14 +140,14 @@ def render(store, day=None):
         lines.append("## Done")
         lines.append("")
         for job in done:
-            lines.append("- job %s, %s: %s" % (job["id"], _clean(job["kind"]), _clean(job.get("summary") or "ok")))
+            lines.append("- job %s, %s: %s" % (job["id"], _md(job["kind"]), _md(job.get("summary") or "ok")))
         lines.append("")
 
     if running:
         lines.append("## Running")
         lines.append("")
         for job in running:
-            lines.append("- job %s, %s started %s" % (job["id"], _clean(job["kind"]), _fmt(job.get("started_at"))))
+            lines.append("- job %s, %s started %s" % (job["id"], _md(job["kind"]), _fmt(job.get("started_at"))))
         lines.append("")
 
     if not admitted and not running:
