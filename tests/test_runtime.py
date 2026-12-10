@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from runtime import cli, config, digest, executor, jobs, observers, policy, tick  # noqa: E402
+from runtime import brief, cli, config, digest, executor, jobs, observers, policy, tick  # noqa: E402
 from runtime import store as storemod  # noqa: E402
 from runtime.store import InvalidTransition  # noqa: E402
 from runtime.systemd import FakeSystem, unit_name  # noqa: E402
@@ -709,6 +709,102 @@ class RuntimeTest(unittest.TestCase):
         opp_id = self.store.upsert_opportunity("obj", "/repo/x", "ci-red", "cli-1", "t", "", 1.0)
         self.assertEqual(cli.main(["dismiss", str(opp_id)]), 0)
         self.assertEqual(cli.main(["dismiss", "99999"]), 1)
+
+    def test_brief_empty(self):
+        text = brief.render_brief(self.store, self.policy)
+        self.assertIn("MIDE", text)
+        self.assertIn("running", text)
+        self.assertIn("Needs you: nothing.", text)
+
+    def test_brief_includes_blocked_jobs(self):
+        job_id = self.store.enqueue("obj", "fake")
+        self.store.transition(job_id, ["queued"], "running", started_at=storemod.now())
+        self.store.transition(
+            job_id, ["running"], "failed", ended_at=storemod.now(), error_class="x", verdict="failed", summary="boom"
+        )
+        self.store.transition(job_id, ["failed"], "blocked")
+        text = brief.render_brief(self.store, self.policy)
+        self.assertIn("blocked job", text)
+        self.assertIn("boom", text)
+
+    def test_brief_next_waits_for_open_job(self):
+        self.policy = self.make_policy(
+            objectives=[objective(schedule=[{"kind": "fake", "every_minutes": 90}])]
+        )
+        self.store.enqueue("obj", "fake")
+        self.assertIn("waiting for open job", brief.render_brief(self.store, self.policy))
+
+    def test_brief_reports_more_groups(self):
+        for index, kind in enumerate(("ci-red", "pr-conflict", "pr-waiting", "dirty-tree")):
+            self.store.upsert_opportunity(
+                "obj", "/repo/%d" % index, kind, "more-%d" % index, "t", "", 1.0 + index
+            )
+        self.assertIn("+1 more group", brief.render_brief(self.store, self.policy))
+
+    def test_brief_lists_opportunity(self):
+        self.store.upsert_opportunity(
+            "obj", "/repo/x", "pr-conflict", "brief-1", "PR #1 has conflicts", "", 8.1
+        )
+        text = brief.render_brief(self.store, self.policy)
+        self.assertIn("Needs you:", text)
+        self.assertIn("PR #1 has conflicts", text)
+
+    def test_brief_uses_human_labels(self):
+        for number in (1, 2):
+            self.store.upsert_opportunity(
+                "obj", "/repo/x", "pr-conflict", "brief-label-%d" % number, "t", "", 8.1
+            )
+        self.assertIn("2 conflicting PRs", brief.render_brief(self.store, self.policy))
+
+    def test_brief_written_on_tick(self):
+        tick.run_tick(self.store, self.policy, self.system)
+        path = os.path.join(config.reports_dir(), "latest-brief.md")
+        self.assertTrue(os.path.isfile(path))
+        with open(path, encoding="utf-8") as handle:
+            self.assertIn("MIDE", handle.read())
+
+    def test_brief_paused(self):
+        with open(config.pause_flag(), "w", encoding="utf-8") as handle:
+            handle.write("paused\n")
+        self.assertIn("paused", brief.render_brief(self.store, self.policy))
+
+    def test_cli_brief(self):
+        self.assertEqual(cli.main(["brief"]), 0)
+        self.assertEqual(cli.main(["brief", "--json"]), 0)
+
+    def test_brief_next_due_when_never_run(self):
+        self.policy = self.make_policy(
+            objectives=[objective(schedule=[{"kind": "fake", "every_minutes": 90}])]
+        )
+        self.assertIn("due now", brief.render_brief(self.store, self.policy))
+
+    def test_brief_sanitizes_title(self):
+        self.store.upsert_opportunity(
+            "obj", "/repo/x", "pr-conflict", "nl-1", "first\nSecond: injected", "", 8.1
+        )
+        text = brief.render_brief(self.store, self.policy)
+        self.assertIn("first Second: injected", text)
+        self.assertNotIn("\nSecond", text)
+        self.assertNotIn("\u2028", brief._one_line("a\u2028b"))
+        self.assertNotIn("\u00ad", brief._one_line("a\u00adb"))
+
+    def test_paused_tick_writes_brief(self):
+        with open(config.pause_flag(), "w", encoding="utf-8") as handle:
+            handle.write("paused\n")
+        tick.run_tick(self.store, self.policy, self.system)
+        path = os.path.join(config.reports_dir(), "latest-brief.md")
+        self.assertTrue(os.path.isfile(path))
+        with open(path, encoding="utf-8") as handle:
+            self.assertIn("paused", handle.read())
+
+    def test_opportunity_groups_limit(self):
+        for index, kind in enumerate(("ci-red", "pr-conflict", "pr-waiting", "dirty-tree")):
+            self.store.upsert_opportunity(
+                "obj", "/repo/%d" % index, kind, "group-%d" % index, "t", "", 1.0 + index
+            )
+        groups = self.store.opportunity_groups(3)
+        self.assertEqual(len(groups), 3)
+        self.assertGreaterEqual(groups[0]["score"], groups[1]["score"])
 
     def test_pause_blocks_new_work(self):
         with open(config.pause_flag(), "w", encoding="utf-8") as handle:

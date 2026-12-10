@@ -122,7 +122,7 @@ check("emit -> parse preserves values and key order", not bad, bad)
 check("numbers and booleans emitted unquoted", emit_yaml({"t": "0.1", "s": "false"}) == "t: 0.1\ns: false")
 
 print("test_adapters: source validation")
-check("source loads", len(src.agents) == 8 and len(src.commands) == 7 and len(src.skills) >= 17,
+check("source loads", len(src.agents) == 8 and len(src.commands) == 8 and len(src.skills) >= 17,
       (len(src.agents), len(src.commands), len(src.skills)))
 check("exactly one primary agent (lead)", [a.name for a in src.primary()] == ["lead"])
 check("no editor-specific keys at top level",
