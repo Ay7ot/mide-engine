@@ -214,6 +214,42 @@ class RuntimeTest(unittest.TestCase):
         self.assertEqual(self.store.get_job(job_id)["state"], "queued")
         self.assertEqual(self.system.units, {})
 
+    def test_cap_maximum_rejected(self):
+        with self.assertRaises(policy.PolicyError):
+            self.make_policy(caps={"max_runtime_seconds": 999999})
+
+    def test_enqueue_rejects_non_git_repo(self):
+        self.assertEqual(
+            cli.main(["enqueue", "--objective", "obj", "--kind", "fake", "--repo", self.tmp]),
+            1,
+        )
+
+    def test_report_rejects_bad_date(self):
+        self.assertEqual(cli.main(["report", "--date", "../../escape"]), 1)
+
+    def test_unit_name_validation(self):
+        from runtime.systemd import is_valid_unit
+
+        self.assertTrue(is_valid_unit("mide-job-12"))
+        self.assertFalse(is_valid_unit("--all"))
+        self.assertFalse(is_valid_unit("mide-job-1.service"))
+
+    def test_workspace_escape_is_rejected(self):
+        self.assertFalse(executor._inside_workspaces(self.tmp))
+        self.assertTrue(executor._inside_workspaces(config.workspaces_dir()))
+
+    def test_artifact_dir_is_cleared_between_attempts(self):
+        job_id = self.store.enqueue("obj", "fake")
+        self.start_job(job_id)
+        artifact_dir = os.path.join(config.artifacts_dir(), str(job_id))
+        os.makedirs(artifact_dir, exist_ok=True)
+        stale = os.path.join(artifact_dir, "stale.txt")
+        with open(stale, "w", encoding="utf-8") as handle:
+            handle.write("old\n")
+        self.assertEqual(executor.job_run(self.store, self.policy, job_id), 0)
+        self.assertFalse(os.path.exists(stale))
+        self.assertTrue(os.path.isfile(os.path.join(artifact_dir, "fake.txt")))
+
     def test_pause_blocks_new_work(self):
         with open(config.pause_flag(), "w", encoding="utf-8") as handle:
             handle.write("paused\n")

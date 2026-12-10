@@ -54,6 +54,7 @@ def retry_or_block(store, job):
         store.transition(job["id"], ["failed"], "queued", attempt=int(job["attempt"]) + 1)
     else:
         store.transition(job["id"], ["failed"], "blocked")
+        executor.remove_workspace(store.get_job(job["id"]))
 
 
 def reconcile(store, policy, system, ts):
@@ -161,18 +162,19 @@ def admit(store, policy, system, ts):
 def run_tick(store, policy, system, ts=None):
     ts = ts or now()
     mode = mode_of(policy)
-    store.heartbeat(mode, VERSION)
     result = {"mode": mode, "launched": [], "abandoned": [], "scheduled": [], "skipped": None}
     if mode != "run":
+        store.heartbeat(mode, VERSION)
         _log({"ts": ts, **result})
         return result
 
     holder = "%s-%s" % (os.getpid(), uuid.uuid4().hex[:8])
-    ttl = max(300, policy["caps"]["max_runtime_seconds"])
+    ttl = 120
     if not store.acquire_lock("tick", holder, ttl):
         result["skipped"] = "locked"
         _log({"ts": ts, **result})
         return result
+    store.heartbeat(mode, VERSION)
     try:
         sync_objectives(store, policy)
         result["abandoned"] = reconcile(store, policy, system, ts)

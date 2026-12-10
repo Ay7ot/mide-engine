@@ -14,6 +14,11 @@ def _fmt(ts):
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(int(ts)))
 
 
+def _clean(value):
+    text = str(value or "")
+    return "".join(char for char in text if char in "\n\t" or ord(char) >= 32)
+
+
 def render(store, day=None):
     day = day or utc_day()
     jobs = [job for job in store.list_jobs(limit=500) if utc_day(job["created_at"]) == day]
@@ -37,7 +42,13 @@ def render(store, day=None):
         lines.append("")
         for job in blocked:
             lines.append(
-                "- job %s, %s on %s: %s" % (job["id"], job["kind"], job["objective"], job.get("summary") or "no summary")
+                "- job %s, %s on %s: %s"
+                % (
+                    job["id"],
+                    _clean(job["kind"]),
+                    _clean(job["objective"]),
+                    _clean(job.get("summary") or "no summary"),
+                )
             )
         lines.append("")
 
@@ -46,7 +57,7 @@ def render(store, day=None):
         lines.append("## Done")
         lines.append("")
         for job in done:
-            lines.append("- job %s, %s: %s" % (job["id"], job["kind"], job.get("summary") or "ok"))
+            lines.append("- job %s, %s: %s" % (job["id"], _clean(job["kind"]), _clean(job.get("summary") or "ok")))
         lines.append("")
 
     running = [job for job in jobs if job["state"] in ("running", "verifying")]
@@ -54,7 +65,7 @@ def render(store, day=None):
         lines.append("## Running")
         lines.append("")
         for job in running:
-            lines.append("- job %s, %s started %s" % (job["id"], job["kind"], _fmt(job.get("started_at"))))
+            lines.append("- job %s, %s started %s" % (job["id"], _clean(job["kind"]), _fmt(job.get("started_at"))))
         lines.append("")
 
     if not jobs:

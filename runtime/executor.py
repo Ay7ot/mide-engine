@@ -7,6 +7,7 @@ a killed unit is detected by the next tick rather than by exit-code plumbing.
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import traceback
@@ -14,7 +15,7 @@ import traceback
 from . import config
 from . import jobs as jobkinds
 from .store import now
-from .systemd import unit_name
+from .systemd import is_valid_unit, unit_name
 
 
 def _slug(path):
@@ -30,15 +31,28 @@ def _git(repo, args):
     )
 
 
+def _workspace_root():
+    return os.path.realpath(config.workspaces_dir())
+
+
+def _inside_workspaces(path):
+    root = _workspace_root()
+    real = os.path.realpath(path)
+    return real == root or real.startswith(root + os.sep)
+
+
 def create_workspace(job):
     repo = job.get("repo")
     if not repo:
         return None
-    path = os.path.join(config.workspaces_dir(), "%s-%s" % (job["id"], _slug(repo)))
-    os.makedirs(config.workspaces_dir(), exist_ok=True)
+    root = _workspace_root()
+    os.makedirs(root, exist_ok=True)
+    path = os.path.join(root, "%s-%s" % (job["id"], _slug(repo)))
+    if not _inside_workspaces(path):
+        raise RuntimeError("workspace path escapes the workspace root: %s" % path)
     if os.path.exists(path):
-        _git(repo, ["worktree", "remove", "--force", path])
-    proc = _git(repo, ["worktree", "add", "--detach", path, "HEAD"])
+        _git(repo, ["worktree", "remove", "--force", "--", path])
+    proc = _git(repo, ["worktree", "add", "--detach", "--", path, "HEAD"])
     if proc.returncode != 0:
         raise RuntimeError("git worktree add failed: %s" % (proc.stderr.strip() or proc.stdout.strip()))
     return path
@@ -47,9 +61,11 @@ def create_workspace(job):
 def remove_workspace(job):
     repo = job.get("repo")
     path = job.get("worktree")
-    if not (repo and path and os.path.exists(path)):
+    if not (repo and path and _inside_workspaces(path)):
         return
-    _git(repo, ["worktree", "remove", "--force", path])
+    if not os.path.exists(path):
+        return
+    _git(repo, ["worktree", "remove", "--force", "--", path])
     _git(repo, ["worktree", "prune"])
 
 
@@ -110,8 +126,21 @@ def job_run(store, policy, job_id):
         return 2
 
     artifact_dir = os.path.join(config.artifacts_dir(), str(job_id))
+    shutil.rmtree(artifact_dir, ignore_errors=True)
     os.makedirs(artifact_dir, exist_ok=True)
-    workdir = job.get("worktree") or config.runtime_home()
+    workdir = job.get("worktree")
+    if workdir and not _inside_workspaces(workdir):
+        store.transition(
+            job_id,
+            ["running"],
+            "failed",
+            ended_at=now(),
+            error_class="bad_worktree",
+            verdict="failed",
+            summary="worktree is outside the workspace root",
+        )
+        return 1
+    workdir = os.path.realpath(workdir) if workdir else config.runtime_home()
     ctx = {
         "workdir": workdir,
         "artifact_dir": artifact_dir,

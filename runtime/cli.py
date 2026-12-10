@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
+import subprocess
 import sys
 import time
 
@@ -15,7 +17,7 @@ from . import jobs as jobkinds
 from . import policy as policymod
 from . import tick
 from .store import InvalidTransition, Store, utc_day
-from .systemd import RealSystem, systemctl, unit_name
+from .systemd import RealSystem, is_valid_unit, systemctl, unit_name
 
 
 def _open():
@@ -168,8 +170,17 @@ def cmd_enqueue(args):
         if args.kind not in jobkinds.KINDS:
             raise RuntimeError("unknown kind: %s" % args.kind)
         repo = args.repo
-        if repo is not None and not os.path.isabs(repo):
-            raise RuntimeError("--repo must be an absolute path")
+        if repo is not None:
+            if not os.path.isabs(repo):
+                raise RuntimeError("--repo must be an absolute path")
+            probe = subprocess.run(
+                ["git", "-C", repo, "rev-parse", "--git-dir"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            if probe.returncode != 0:
+                raise RuntimeError("not a git repository: %s" % repo)
         job_id = store.enqueue(args.objective, args.kind, repo=repo, level=0)
     finally:
         store.close()
@@ -186,7 +197,8 @@ def cmd_pause(args):
     stopped = []
     try:
         for job in store.list_jobs(states=["running"], limit=100):
-            system.stop_unit(job.get("unit") or unit_name(job["id"]))
+            unit = job.get("unit") if is_valid_unit(job.get("unit")) else unit_name(job["id"])
+            system.stop_unit(unit)
             store.transition(job["id"], ["running"], "failed", ended_at=int(time.time()), error_class="paused", verdict="failed", summary="paused by operator")
             store.transition(job["id"], ["failed"], "queued", attempt=int(job["attempt"]))
             stopped.append(job["id"])
@@ -206,6 +218,8 @@ def cmd_resume(args):
 
 
 def cmd_report(args):
+    if args.date and not re.match(r"^\d{4}-\d{2}-\d{2}$", args.date):
+        raise RuntimeError("--date must be YYYY-MM-DD")
     store = _open()
     try:
         day = args.date or utc_day()
@@ -250,6 +264,8 @@ WantedBy=timers.target
 
 
 def _write_managed(path, content):
+    if os.path.islink(path):
+        raise RuntimeError("refusing to write through a symlink: %s" % path)
     if os.path.exists(path):
         with open(path, "r", encoding="utf-8") as handle:
             first = handle.readline()
@@ -269,8 +285,9 @@ def cmd_install(args):
         "python": sys.executable,
     }
     for label, value in paths.items():
-        if any(char.isspace() for char in value):
-            raise RuntimeError("%s contains whitespace and cannot be written to a unit: %s" % (label, value))
+        bad = any(char.isspace() or char in "%\\" or ord(char) < 32 for char in value)
+        if bad:
+            raise RuntimeError("%s contains a character that cannot be written to a unit: %s" % (label, value))
     units = config.unit_dir()
     os.makedirs(units, exist_ok=True)
     service = SERVICE.format(

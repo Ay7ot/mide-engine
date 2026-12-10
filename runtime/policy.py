@@ -30,16 +30,36 @@ ALLOWED_SCHEDULE = {"kind", "every_minutes", "repo"}
 STATUSES = {"active", "paused", "completed", "cancelled"}
 LEVELS = {0, 1, 2, 3, 4}
 
+# Upper bounds so a typo cannot remove the runaway control. Zero means "no
+# per-objective cap" for an objective field, and "no allowance" for a global
+# cap; the two are deliberately different and documented in the runbook.
+MAX_CAPS = {
+    "max_concurrent": 8,
+    "max_jobs_per_day": 200,
+    "max_jobs_per_objective_per_day": 100,
+    "max_tokens_per_day": 10000000,
+    "max_tokens_per_job": 2000000,
+    "max_runtime_seconds": 14400,
+    "memory_max_bytes": 17179869184,
+    "memory_swap_max_bytes": 4294967296,
+    "cpu_quota_percent": 400,
+    "tasks_max": 4096,
+    "stale_after_seconds": 3600,
+    "reconcile_grace_seconds": 600,
+}
+
 
 class PolicyError(Exception):
     pass
 
 
-def _require_int(value, where, minimum=0):
+def _require_int(value, where, minimum=0, maximum=None):
     if isinstance(value, bool) or not isinstance(value, int):
         raise PolicyError("%s must be an integer" % where)
     if value < minimum:
         raise PolicyError("%s must be >= %d" % (where, minimum))
+    if maximum is not None and value > maximum:
+        raise PolicyError("%s must be <= %d" % (where, maximum))
     return value
 
 
@@ -81,7 +101,7 @@ def validate(policy, kinds):
     merged.update(caps)
     for key, value in merged.items():
         minimum = 1 if key in ("max_concurrent", "max_runtime_seconds", "stale_after_seconds") else 0
-        _require_int(value, "caps.%s" % key, minimum)
+        _require_int(value, "caps.%s" % key, minimum, MAX_CAPS[key])
     if merged["max_runtime_seconds"] < 1:
         raise PolicyError("caps.max_runtime_seconds must be >= 1")
 
@@ -128,7 +148,7 @@ def validate(policy, kinds):
             kind = entry.get("kind")
             if kind not in kinds:
                 raise PolicyError("%s.kind must be one of %s" % (swhere, ", ".join(sorted(kinds))))
-            every = _require_int(entry.get("every_minutes"), "%s.every_minutes" % swhere, 1)
+            every = _require_int(entry.get("every_minutes"), "%s.every_minutes" % swhere, 1, 525600)
             repo = entry.get("repo")
             if repo is not None:
                 _require_abs_path(repo, "%s.repo" % swhere)
@@ -140,8 +160,8 @@ def validate(policy, kinds):
                 "max_level": level,
                 "repos": list(repos),
                 "schedule": norm_schedule,
-                "tokens_per_day": _require_int(obj.get("tokens_per_day", 0), "%s.tokens_per_day" % where),
-                "jobs_per_day": _require_int(obj.get("jobs_per_day", 0), "%s.jobs_per_day" % where),
+                "tokens_per_day": _require_int(obj.get("tokens_per_day", 0), "%s.tokens_per_day" % where, 0, 10000000),
+                "jobs_per_day": _require_int(obj.get("jobs_per_day", 0), "%s.jobs_per_day" % where, 0, 100),
             }
         )
 

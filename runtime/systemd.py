@@ -6,12 +6,19 @@ A fake implementation drives the tests without systemd.
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import subprocess
+
+UNIT_PATTERN = re.compile(r"^mide-job-[0-9]+$")
 
 
 def unit_name(job_id):
     return "mide-job-%s" % job_id
+
+
+def is_valid_unit(name):
+    return bool(name) and bool(UNIT_PATTERN.match(name))
 
 
 class RealSystem:
@@ -39,7 +46,7 @@ class RealSystem:
     def is_active(self, unit):
         try:
             proc = subprocess.run(
-                [self.ctl, "--user", "is-active", unit],
+                [self.ctl, "--user", "is-active", "--", unit],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
                 text=True,
@@ -51,7 +58,7 @@ class RealSystem:
     def stop_unit(self, unit):
         try:
             subprocess.run(
-                [self.ctl, "--user", "stop", unit],
+                [self.ctl, "--user", "stop", "--", unit],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )

@@ -80,3 +80,7 @@ def ensure_dirs():
         workspaces_dir(),
     ):
         os.makedirs(path, exist_ok=True)
+        try:
+            os.chmod(path, 0o700)
+        except OSError:
+            pass

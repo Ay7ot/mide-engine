@@ -64,6 +64,10 @@ def health_snapshot(job, ctx):
         snapshot["git"]["branch"] = _run(["git", "-C", workdir, "rev-parse", "--abbrev-ref", "HEAD"])
         snapshot["git"]["status"] = _run(["git", "-C", workdir, "status", "--porcelain"])
         snapshot["git"]["log"] = _run(["git", "-C", workdir, "log", "--oneline", "-5"])
+    degraded = any(
+        "error" in result or result.get("code") != 0 for result in snapshot["git"].values()
+    )
+    snapshot["degraded"] = degraded
     usage = shutil.disk_usage(ctx["runtime_home"])
     snapshot["disk"] = {
         "total_bytes": usage.total,
@@ -102,7 +106,11 @@ def health_snapshot(job, ctx):
     with open(summary_path, "w", encoding="utf-8") as handle:
         handle.write("\n".join(lines) + "\n")
 
-    return 0, [json_path, summary_path], "snapshot of %s" % (repo or snapshot["host"])
+    return (
+        1 if degraded else 0,
+        [json_path, summary_path],
+        ("degraded snapshot of %s" if degraded else "snapshot of %s") % (repo or snapshot["host"]),
+    )
 
 
 def fake(job, ctx):
