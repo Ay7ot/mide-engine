@@ -216,7 +216,7 @@ def _record(store, objective, repo, findings, kinds, ts, result):
 
 
 def observe(store, policy, ts, force=False, gh_bin=None):
-    gh_bin = gh_bin or os.environ.get("MIDE_GH_BIN") or "gh"
+    gh_bin = gh_bin or "gh"
     result = {"git": 0, "github": 0, "opportunities": 0, "resolved": 0, "errors": []}
     for objective in policy["objectives"]:
         if objective["status"] != "active":

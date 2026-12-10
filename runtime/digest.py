@@ -29,6 +29,13 @@ def _clean(value):
     return "".join(char for char in text if char in "\n\t" or ord(char) >= 32)
 
 
+def _md(value):
+    text = _clean(value)
+    for char in ("\\", "|", "[", "]", "`", "*", "_", "<", ">"):
+        text = text.replace(char, "\\" + char)
+    return text
+
+
 def _age(ts):
     if not ts:
         return "unknown"
@@ -83,12 +90,12 @@ def render(store, day=None):
         )
         lines.append("")
         for group in sorted(groups.values(), key=lambda item: (-item["score"], item["repo"]))[:10]:
-            name = _clean(os.path.basename(group["repo"]))
-            label = KIND_LABELS.get(group["kind"], group["kind"])
+            name = _md(os.path.basename(group["repo"]))
+            label = _md(KIND_LABELS.get(group["kind"], group["kind"]))
             if group["count"] == 1:
                 lines.append(
                     "- [%.1f] %s: %s (%s)"
-                    % (group["score"], name, _clean(group["title"]), _age(group["first_seen"]))
+                    % (group["score"], name, _md(group["title"]), _age(group["first_seen"]))
                 )
             else:
                 lines.append(
