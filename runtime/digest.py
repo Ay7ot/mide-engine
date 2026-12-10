@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import time
+import unicodedata
 
 from .store import utc_day
 
@@ -34,9 +35,9 @@ def _md(value):
     kept = []
     for char in text:
         code = ord(char)
-        if code < 32 or 0x7F <= code <= 0x9F:
+        if code < 32 or 0x7F <= code <= 0x9F or code in (0x2028, 0x2029):
             continue
-        if 0x200B <= code <= 0x200F or 0x2028 <= code <= 0x202E or code == 0xFEFF:
+        if unicodedata.category(char) == "Cf":
             continue
         kept.append(char)
     text = "".join(kept)

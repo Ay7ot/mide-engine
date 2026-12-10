@@ -16,7 +16,8 @@ writes reports and records, never code.
 - Git observer: dirty tree, behind upstream, detached head.
 - GitHub observer through the `gh` CLI: failing CI on the default branch, PR
   waiting for review, PR with conflicts.
-- Deterministic rules, fingerprints, dedupe, cooldown, auto-resolve.
+- Deterministic rules, fingerprints, dedupe, cooldown and auto-resolve.
+  Cooldown is stored for M2 admission; M1 creates no jobs.
 - Digest "Needs attention" section, sorted by score.
 - `mide runtime observe` and `mide runtime dismiss <id>`.
 - Pause race fix: `launch` refuses when the pause flag exists.
@@ -35,6 +36,7 @@ cooldowns on autonomy levels.
 | `pr-conflict` | open PR is `CONFLICTING` | `pr-conflict:<repo>:<number>` | 3 | 3 | 0.9 | 1 |
 | `pr-waiting` | open non-draft PR needs review and is older than 24h | `pr-waiting:<repo>:<number>` | 2 | 2 | 0.9 | 1 |
 | `behind-remote` | branch is behind its upstream | `behind:<repo>:<branch>` | 2 | 2 | 1.0 | 1 |
+| `detached-head` | the checkout is on a detached HEAD | `detached:<repo>` | 1 | 1 | 1.0 | 1 |
 | `dirty-tree` | uncommitted changes in the checkout | `dirty:<repo>:<hash>` | 1 | 1 | 1.0 | 1 |
 
 `score = impact * urgency * confidence / max(cost, 1)`.
@@ -72,7 +74,7 @@ dirty hash). An open opportunity not seen for 6h is resolved.
 
 Top risks: a noisy rule trains the operator to ignore the digest (mitigate with
 scoring and dismiss); `gh` auth expiry silently blinds GitHub (surface it in the
-digest); a slow `gh` call delays a tick (20s timeout, interval).
+digest); a slow `gh` call delays a tick (15s per call, 90s observation budget).
 
 ## Acceptance
 

@@ -74,7 +74,7 @@ notification system. Observation must be cheap, deterministic and quiet.
 
 Top risks: a noisy rule trains the operator to ignore the digest (grouping and
 dismiss are the control); `gh` expiry blinds GitHub silently (surfaced in the
-digest); a slow `gh` call delays a tick (20s timeout, 15 min interval).
+digest); a slow `gh` call delays a tick (15s per call, 90s observation budget).
 
 ## Verification
 

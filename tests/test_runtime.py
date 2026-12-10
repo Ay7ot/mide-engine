@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -437,6 +438,22 @@ class RuntimeTest(unittest.TestCase):
         self.assertIn("observer_state", tables)
         second.close()
 
+    def test_migration_preserves_rows(self):
+        path = os.path.join(self.tmp, "migrate-rows.db")
+        first = storemod.Store(path)
+        first.init()
+        job_id = first.enqueue("obj", "fake")
+        first.conn.execute("UPDATE meta SET value='1' WHERE key='schema_version'")
+        first.conn.execute("DROP TABLE opportunities")
+        first.conn.execute("DROP TABLE observer_state")
+        first.close()
+        second = storemod.Store(path)
+        second.init()
+        self.assertIsNotNone(second.get_job(job_id))
+        version = second.conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()[0]
+        self.assertEqual(version, "2")
+        second.close()
+
     def test_newer_schema_is_refused(self):
         self.store.conn.execute("UPDATE meta SET value='99' WHERE key='schema_version'")
         with self.assertRaises(RuntimeError):
@@ -474,6 +491,8 @@ class RuntimeTest(unittest.TestCase):
     def test_md_strips_newlines(self):
         self.assertNotIn("\n", digest._md("x\n## Needs attention"))
         self.assertNotIn("\u202e", digest._md("x\u202ey"))
+        self.assertNotIn("\u2066", digest._md("x\u2066y"))
+        self.assertNotIn("\u00ad", digest._md("x\u00ady"))
 
     def test_git_observer_rejects_non_repo(self):
         self.policy = self.make_policy(objectives=[objective(repos=[self.tmp])])
@@ -491,10 +510,15 @@ class RuntimeTest(unittest.TestCase):
 
     def test_resolve_inactive(self):
         self.store.upsert_opportunity("gone", "/old/repo", "ci-red", "orphan-1", "t", "", 1.0)
-        self.assertEqual(self.store.resolve_inactive({"obj"}, {"/repo/x"}), 1)
+        self.assertEqual(self.store.resolve_inactive({"/repo/x"}), 1)
         self.assertEqual(
             self.store.list_opportunities(states=("resolved",))[0]["state"], "resolved"
         )
+
+    def test_shared_repo_is_not_resolved(self):
+        self.store.upsert_opportunity("a", "/repo/shared", "ci-red", "shared-1", "t", "", 1.0)
+        self.assertEqual(self.store.resolve_inactive({"/repo/shared"}), 0)
+        self.assertEqual(self.store.list_opportunities()[0]["state"], "open")
 
     def test_stale_opportunity_resolves(self):
         opp_id = self.store.upsert_opportunity("obj", "/repo", "ci-red", "fp-4", "one", "", 10.0)
@@ -530,8 +554,33 @@ class RuntimeTest(unittest.TestCase):
                 "esac\n"
             )
         os.chmod(fake, 0o755)
-        kinds = {finding["kind"] for finding in observers.observe_github(repo, gh_bin=fake)}
+        findings, truncated = observers.observe_github(repo, gh_bin=fake)
+        kinds = {finding["kind"] for finding in findings}
         self.assertEqual(kinds, {"ci-red", "pr-conflict", "pr-waiting"})
+        self.assertFalse(truncated)
+
+    def test_github_observer_does_not_echo_credentials(self):
+        repo = self.make_repo("token-repo")
+        subprocess.run(
+            ["git", "-C", repo, "remote", "set-url", "origin", "https://ghp_secret@github.com/o/r.git"],
+            check=True,
+        )
+        with self.assertRaises(RuntimeError) as caught:
+            observers.observe_github(repo, gh_bin="false")
+        self.assertNotIn("ghp_secret", str(caught.exception))
+
+    def test_failed_observer_does_not_resolve(self):
+        repo = self.make_repo("blind-repo")
+        self.store.upsert_opportunity("obj", repo, "ci-red", "blind-1", "t", "", 1.0)
+        self.policy = self.make_policy(objectives=[objective(repos=[repo])])
+        result = observers.observe(self.store, self.policy, storemod.now(), force=True, gh_bin="false")
+        self.assertTrue(result["errors"])
+        self.assertEqual(self.store.list_opportunities()[0]["state"], "open")
+
+    def test_observe_budget_zero(self):
+        self.policy = self.make_policy(objectives=[objective(repos=[self.tmp])])
+        result = observers.observe(self.store, self.policy, storemod.now(), force=True, budget_seconds=0)
+        self.assertTrue(result["errors"])
 
     def test_observer_error_is_recorded(self):
         repo = self.make_repo("gh-error")
@@ -564,6 +613,45 @@ class RuntimeTest(unittest.TestCase):
             )
         text = digest.render(self.store)
         self.assertIn("2 conflicting PRs", text)
+
+    def test_ci_red_uses_latest_completed_run(self):
+        repo = self.make_repo("ci-repo")
+        fake = os.path.join(self.tmp, "gh-ci")
+        with open(fake, "w", encoding="utf-8") as handle:
+            handle.write(
+                "#!/bin/sh\n"
+                'case "$1 $2" in\n'
+                '  "repo view") echo \'{"nameWithOwner":"o/r","defaultBranchRef":{"name":"main"}}\' ;;\n'
+                '  "run list") echo \'[{"conclusion":"","headSha":"aaa","createdAt":"2026-12-10T00:00:00Z","url":"u1"},{"conclusion":"failure","headSha":"bbb","createdAt":"2026-12-09T00:00:00Z","url":"u2"}]\' ;;\n'
+                '  "pr list") echo \'[]\' ;;\n'
+                "esac\n"
+            )
+        os.chmod(fake, 0o755)
+        findings, _ = observers.observe_github(repo, gh_bin=fake)
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["kind"], "ci-red")
+        self.assertIn("bbb", findings[0]["fingerprint"])
+
+    def test_observe_budget_is_a_hard_bound(self):
+        repo = self.make_repo("slow-repo")
+        fake = os.path.join(self.tmp, "gh-slow")
+        with open(fake, "w", encoding="utf-8") as handle:
+            handle.write("#!/bin/sh\nsleep 10\necho '{}'\n")
+        os.chmod(fake, 0o755)
+        self.policy = self.make_policy(objectives=[objective(repos=[repo])])
+        started = time.time()
+        result = observers.observe(
+            self.store, self.policy, storemod.now(), force=True, gh_bin=fake, budget_seconds=1
+        )
+        elapsed = time.time() - started
+        self.assertTrue(result["errors"])
+        self.assertLess(elapsed, 5.0)
+
+    def test_cli_observe_and_dismiss(self):
+        self.assertEqual(cli.main(["observe", "--force"]), 0)
+        opp_id = self.store.upsert_opportunity("obj", "/repo/x", "ci-red", "cli-1", "t", "", 1.0)
+        self.assertEqual(cli.main(["dismiss", str(opp_id)]), 0)
+        self.assertEqual(cli.main(["dismiss", "99999"]), 1)
 
     def test_pause_blocks_new_work(self):
         with open(config.pause_flag(), "w", encoding="utf-8") as handle:

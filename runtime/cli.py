@@ -351,10 +351,17 @@ def _write_managed(path, content):
 
 def cmd_observe(args):
     store = _open()
+    holder = "observe-%s" % os.getpid()
+    acquired = _acquire_wait(store, holder, 60, timeout=5.0)
+    if not acquired:
+        store.close()
+        print("a tick is running; try again", file=sys.stderr)
+        return 1
     try:
         policy = _policy()
         result = observers.observe(store, policy, int(time.time()), force=args.force)
     finally:
+        store.release_lock("tick", holder)
         store.close()
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0
