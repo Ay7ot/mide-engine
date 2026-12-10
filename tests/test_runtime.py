@@ -498,6 +498,9 @@ class RuntimeTest(unittest.TestCase):
         self.policy = self.make_policy(objectives=[objective(repos=[self.tmp])])
         result = observers.observe(self.store, self.policy, storemod.now(), force=True, gh_bin="false")
         self.assertTrue(result["errors"])
+        sources = {error["source"] for error in result["errors"]}
+        self.assertTrue(any(source.startswith("git:") for source in sources))
+        self.assertTrue(any(source.startswith("github:") for source in sources))
         self.assertGreaterEqual(self.store.count_events("observer.error", 0), 1)
 
     def test_github_observer_rejects_non_github_remote(self):
@@ -569,16 +572,67 @@ class RuntimeTest(unittest.TestCase):
             observers.observe_github(repo, gh_bin="false")
         self.assertNotIn("ghp_secret", str(caught.exception))
         self.policy = self.make_policy(objectives=[objective(repos=[repo])])
-        observers.observe(self.store, self.policy, storemod.now(), force=True, gh_bin="false")
+        result = observers.observe(self.store, self.policy, storemod.now(), force=True, gh_bin="false")
+        self.assertNotIn("ghp_secret", json.dumps(result))
         self.assertNotIn("ghp_secret", json.dumps(self.store.list_events()))
 
     def test_failed_observer_does_not_resolve(self):
         repo = self.make_repo("blind-repo")
-        self.store.upsert_opportunity("obj", repo, "ci-red", "blind-1", "t", "", 1.0)
+        opp_id = self.store.upsert_opportunity("obj", repo, "ci-red", "blind-1", "t", "", 1.0)
+        self.store.conn.execute(
+            "UPDATE opportunities SET last_seen=? WHERE id=?", (storemod.now() - 100000, opp_id)
+        )
         self.policy = self.make_policy(objectives=[objective(repos=[repo])])
         result = observers.observe(self.store, self.policy, storemod.now(), force=True, gh_bin="false")
         self.assertTrue(result["errors"])
         self.assertEqual(self.store.list_opportunities()[0]["state"], "open")
+
+    def test_partial_gh_failure_raises(self):
+        repo = self.make_repo("partial-gh")
+        fake = os.path.join(self.tmp, "gh-partial")
+        with open(fake, "w", encoding="utf-8") as handle:
+            handle.write(
+                "#!/bin/sh\n"
+                'case "$1 $2" in\n'
+                '  "repo view") echo \'{"nameWithOwner":"o/r","defaultBranchRef":{"name":"main"}}\' ;;\n'
+                '  "run list") echo \'[]\' ;;\n'
+                '  "pr list") exit 1 ;;\n'
+                "esac\n"
+            )
+        os.chmod(fake, 0o755)
+        with self.assertRaises(RuntimeError):
+            observers.observe_github(repo, gh_bin=fake)
+
+    def test_truncated_pr_page_is_flagged(self):
+        repo = self.make_repo("many-prs")
+        fake = os.path.join(self.tmp, "gh-many")
+        with open(fake, "w", encoding="utf-8") as handle:
+            handle.write(
+                "#!/usr/bin/env python3\n"
+                "import json, sys\n"
+                "cmd = sys.argv[1:3]\n"
+                "if cmd == ['repo', 'view']:\n"
+                "    print(json.dumps({'nameWithOwner': 'o/r', 'defaultBranchRef': {'name': 'main'}}))\n"
+                "elif cmd == ['run', 'list']:\n"
+                "    print('[]')\n"
+                "elif cmd == ['pr', 'list']:\n"
+                "    prs = [{'number': i, 'title': 't', 'isDraft': True, 'reviewDecision': '', 'mergeable': 'UNKNOWN', 'createdAt': '2026-12-01T00:00:00Z', 'url': ''} for i in range(100)]\n"
+                "    print(json.dumps(prs))\n"
+                "else:\n"
+                "    print('{}')\n"
+            )
+        os.chmod(fake, 0o755)
+        findings, truncated = observers.observe_github(repo, gh_bin=fake)
+        self.assertTrue(truncated)
+        self.assertEqual(findings, [])
+
+    def test_mark_observed_keeps_the_maximum(self):
+        self.store.mark_observed("s", 1000)
+        self.store.mark_observed("s", 500)
+        row = self.store.conn.execute(
+            "SELECT last_run FROM observer_state WHERE source='s'"
+        ).fetchone()
+        self.assertEqual(row[0], 1000)
 
     def test_observe_budget_zero(self):
         self.policy = self.make_policy(objectives=[objective(repos=[self.tmp])])
