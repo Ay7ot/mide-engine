@@ -48,7 +48,9 @@ commit for `ci-red`, a new PR number, or a different set of dirty paths. A
 content-only edit to an already dirty file does not reopen `dirty-tree`. An
 open opportunity not seen for six hours is resolved. GitHub observation needs
 an `origin` remote on github.com; anything else records an observer error.
-GitHub auth problems appear as "Observer errors in the last 24h" in the digest.
+`observe` takes the tick lock and runs while paused, because it only reads and
+proposes; a crashed observe can delay ticks for up to three minutes. GitHub auth
+problems appear as "Observer errors in the last 24h" in the digest.
 
 ## Pause and resume
 

@@ -97,7 +97,8 @@ def render(store, day=None):
         lines.append("")
         total = store.count_open_opportunities()
         noun = "group" if len(groups) == 1 else "groups"
-        lines.append("%d open opportunities across %d %s." % (total, len(groups), noun))
+        thing = "opportunity" if total == 1 else "opportunities"
+        lines.append("%d open %s across %d %s." % (total, thing, len(groups), noun))
         lines.append("")
         for group in sorted(groups.values(), key=lambda item: (-item["score"], item["repo"]))[:10]:
             name = _md(os.path.basename(group["repo"]))
@@ -119,6 +120,10 @@ def render(store, day=None):
     errors = store.count_events("observer.error", time.time() - 86400)
     if errors:
         lines.append("Observer errors in the last 24h: %d" % errors)
+        lines.append("")
+    truncated = store.count_events("observer.truncated", time.time() - 86400)
+    if truncated:
+        lines.append("GitHub observation truncated in the last 24h: %d" % truncated)
         lines.append("")
 
     if blocked:

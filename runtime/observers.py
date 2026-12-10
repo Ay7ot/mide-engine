@@ -19,7 +19,6 @@ GIT_INTERVAL = 120
 GITHUB_INTERVAL = 900
 RESOLVE_TTL = 21600
 GIT_KINDS = ("dirty-tree", "behind-remote", "detached-head")
-GITHUB_KINDS = ("ci-red", "pr-waiting", "pr-conflict")
 PR_LIMIT = 100
 
 
@@ -213,6 +212,7 @@ def observe_github(repo, gh_bin="gh", deadline=None):
     truncated = len(prs) >= PR_LIMIT
     for pr in prs:
         number = pr.get("number")
+        # GitHub computes mergeability asynchronously; UNKNOWN is not a conflict.
         if pr.get("mergeable") == "CONFLICTING":
             findings.append(
                 {
@@ -315,14 +315,19 @@ def observe(store, policy, ts, force=False, gh_bin=None, budget_seconds=90):
                 store.mark_observed(github_source, ts)
                 if truncated:
                     store.event("observer.truncated", "github", {"repo": repo, "limit": PR_LIMIT})
+                ci_findings = [finding for finding in findings if finding["kind"] == "ci-red"]
+                pr_findings = [finding for finding in findings if finding["kind"] != "ci-red"]
                 try:
-                    # A truncated page cannot prove absence, so resolve nothing.
+                    # The run list is complete even when the PR page is full.
+                    _record(store, objective["name"], repo, ci_findings, ("ci-red",), ts, result)
+                    # A truncated page cannot prove absence, so resolve nothing
+                    # for the PR kinds.
                     _record(
                         store,
                         objective["name"],
                         repo,
-                        findings,
-                        GITHUB_KINDS,
+                        pr_findings,
+                        ("pr-waiting", "pr-conflict"),
                         ts,
                         result,
                         resolve=not truncated,
