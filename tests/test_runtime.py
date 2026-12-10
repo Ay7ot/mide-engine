@@ -1,0 +1,364 @@
+#!/usr/bin/env python3
+"""Tests for the Mide autonomous runtime. Hermetic: temp dirs, fake systemd."""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from runtime import cli, config, digest, executor, jobs, policy, tick  # noqa: E402
+from runtime import store as storemod  # noqa: E402
+from runtime.store import InvalidTransition  # noqa: E402
+from runtime.systemd import FakeSystem, unit_name  # noqa: E402
+
+KINDS = set(jobs.KINDS)
+
+
+def objective(**overrides):
+    base = {
+        "name": "obj",
+        "status": "active",
+        "max_level": 1,
+        "repos": [],
+        "schedule": [],
+        "tokens_per_day": 0,
+        "jobs_per_day": 0,
+    }
+    base.update(overrides)
+    return base
+
+
+class RuntimeTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="mide-runtime-")
+        self.env = mock.patch.dict(
+            os.environ,
+            {
+                "MIDE_HOME": ROOT,
+                "MIDE_DATA": os.path.join(self.tmp, "data"),
+                "MIDE_RUNTIME_HOME": os.path.join(self.tmp, "runtime"),
+                "MIDE_RUNTIME_POLICY": os.path.join(self.tmp, "data", "runtime", "policy.json"),
+                "MIDE_RUNTIME_UNIT_DIR": os.path.join(self.tmp, "units"),
+                "MIDE_SYSTEMCTL": os.path.join(self.tmp, "systemctl"),
+            },
+        )
+        self.env.start()
+        config.ensure_dirs()
+        self.store = storemod.Store(config.db_path())
+        self.store.init()
+        self.system = FakeSystem()
+        self.policy = self.make_policy()
+        self.write_policy()
+
+    def tearDown(self):
+        self.store.close()
+        self.env.stop()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def make_policy(self, caps=None, objectives=None, mode="run"):
+        return policy.validate(
+            {
+                "version": 1,
+                "mode": mode,
+                "caps": caps or {},
+                "objectives": objectives if objectives is not None else [objective()],
+            },
+            KINDS,
+        )
+
+    def write_policy(self):
+        path = config.policy_path()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(self.policy, handle)
+
+    def start_job(self, job_id):
+        job = self.store.get_job(job_id)
+        if job["repo"]:
+            worktree = executor.create_workspace(job)
+            self.store.set_fields(job_id, worktree=worktree)
+        self.store.transition(
+            job_id,
+            ["queued"],
+            "running",
+            started_at=storemod.now(),
+            heartbeat_at=storemod.now(),
+        )
+        return self.store.get_job(job_id)
+
+    def age_job(self, job_id, seconds=600):
+        ts = storemod.now() - seconds
+        self.store.set_fields(job_id, started_at=ts, heartbeat_at=ts)
+
+    # -- init and policy -------------------------------------------------
+    def test_init_is_idempotent(self):
+        self.assertEqual(cli.main(["init"]), 0)
+        self.assertEqual(cli.main(["init"]), 0)
+        self.assertTrue(os.path.isfile(config.policy_path()))
+        self.assertTrue(self.store.integrity_ok())
+
+    def test_missing_policy_fails_closed(self):
+        os.unlink(config.policy_path())
+        with self.assertRaises(policy.PolicyError):
+            policy.load(config.policy_path(), KINDS)
+
+    def test_unknown_policy_key_rejected(self):
+        with self.assertRaises(policy.PolicyError):
+            policy.validate({"version": 1, "mode": "run", "caps": {}, "objectives": [], "extra": 1}, KINDS)
+
+    def test_unknown_cap_rejected(self):
+        with self.assertRaises(policy.PolicyError):
+            self.make_policy(caps={"max_concurrent_jobs": 3})
+
+    def test_bad_level_rejected(self):
+        with self.assertRaises(policy.PolicyError):
+            self.make_policy(objectives=[objective(max_level=5)])
+
+    def test_relative_repo_rejected(self):
+        with self.assertRaises(policy.PolicyError):
+            self.make_policy(objectives=[objective(repos=["work/repo"])])
+
+    def test_schedule_kind_must_exist(self):
+        with self.assertRaises(policy.PolicyError):
+            self.make_policy(objectives=[objective(schedule=[{"kind": "nope", "every_minutes": 5}])])
+
+    # -- store -----------------------------------------------------------
+    def test_illegal_transition_raises(self):
+        job_id = self.store.enqueue("obj", "fake")
+        with self.assertRaises(InvalidTransition):
+            self.store.transition(job_id, ["queued"], "succeeded")
+
+    def test_lock_is_exclusive(self):
+        self.assertTrue(self.store.acquire_lock("tick", "a", 60))
+        self.assertFalse(self.store.acquire_lock("tick", "b", 60))
+        self.store.release_lock("tick", "a")
+        self.assertTrue(self.store.acquire_lock("tick", "b", 60))
+
+    def test_expired_lock_is_taken_over(self):
+        self.store.conn.execute("INSERT INTO locks(name, holder, expires_at) VALUES('tick','old',1)")
+        self.assertTrue(self.store.acquire_lock("tick", "new", 60))
+
+    # -- tick ------------------------------------------------------------
+    def test_tick_skips_when_locked(self):
+        self.store.acquire_lock("tick", "other", 300)
+        result = tick.run_tick(self.store, self.policy, self.system)
+        self.assertEqual(result["skipped"], "locked")
+        self.assertEqual(self.system.units, {})
+
+    def test_schedule_enqueues_once_and_launches(self):
+        self.policy = self.make_policy(objectives=[objective(schedule=[{"kind": "fake", "every_minutes": 1}])])
+        first = tick.run_tick(self.store, self.policy, self.system)
+        self.assertEqual(len(first["scheduled"]), 1)
+        self.assertEqual(len(first["launched"]), 1)
+        second = tick.run_tick(self.store, self.policy, self.system)
+        self.assertEqual(second["scheduled"], [])
+
+    def test_unit_properties_are_capped(self):
+        self.store.enqueue("obj", "fake")
+        tick.run_tick(self.store, self.policy, self.system)
+        props = self.system.units[unit_name(1)]["props"]
+        self.assertEqual(props["MemoryMax"], str(self.policy["caps"]["memory_max_bytes"]))
+        self.assertEqual(props["MemorySwapMax"], str(self.policy["caps"]["memory_swap_max_bytes"]))
+        self.assertEqual(props["CPUQuota"], "200%")
+        self.assertEqual(props["TasksMax"], "512")
+        self.assertEqual(props["RuntimeMaxSec"], "2700s")
+        self.assertNotIn("IOWeight", props)
+
+    def test_abandoned_job_retries_then_blocks(self):
+        job_id = self.store.enqueue("obj", "fake")
+        tick.run_tick(self.store, self.policy, self.system)
+        self.assertEqual(self.store.get_job(job_id)["state"], "running")
+        self.system.finish(unit_name(job_id))
+        self.age_job(job_id)
+        first = tick.run_tick(self.store, self.policy, self.system)
+        self.assertEqual(first["abandoned"], [job_id])
+        job = self.store.get_job(job_id)
+        self.assertEqual(job["attempt"], 2)
+        self.assertEqual(job["state"], "running")
+
+        self.system.finish(unit_name(job_id))
+        self.age_job(job_id)
+        tick.run_tick(self.store, self.policy, self.system)
+        self.assertEqual(self.store.get_job(job_id)["state"], "blocked")
+
+    def test_live_unit_is_not_abandoned(self):
+        job_id = self.store.enqueue("obj", "fake")
+        tick.run_tick(self.store, self.policy, self.system)
+        self.age_job(job_id)
+        tick.run_tick(self.store, self.policy, self.system)
+        self.assertEqual(self.store.get_job(job_id)["state"], "running")
+
+    def test_stuck_verifying_is_recovered(self):
+        job_id = self.store.enqueue("obj", "fake")
+        self.start_job(job_id)
+        self.store.transition(job_id, ["running"], "verifying", started_at=storemod.now())
+        self.age_job(job_id)
+        result = tick.run_tick(self.store, self.policy, self.system)
+        self.assertEqual(result["abandoned"], [job_id])
+        self.assertEqual(self.store.get_job(job_id)["state"], "running")
+        self.assertEqual(self.store.get_job(job_id)["attempt"], 2)
+
+    def test_paused_objective_keeps_jobs_queued(self):
+        self.policy = self.make_policy(objectives=[objective(status="paused")])
+        job_id = self.store.enqueue("obj", "fake")
+        tick.run_tick(self.store, self.policy, self.system)
+        self.assertEqual(self.store.get_job(job_id)["state"], "queued")
+        self.assertEqual(self.system.units, {})
+
+    def test_pause_blocks_new_work(self):
+        with open(config.pause_flag(), "w", encoding="utf-8") as handle:
+            handle.write("paused\n")
+        self.store.enqueue("obj", "fake")
+        result = tick.run_tick(self.store, self.policy, self.system)
+        self.assertEqual(result["mode"], "paused")
+        self.assertEqual(self.system.units, {})
+
+    def test_daily_job_cap_blocks_admission(self):
+        self.policy = self.make_policy(caps={"max_jobs_per_day": 1})
+        self.store.add_ledger(storemod.utc_day(), "obj", jobs=1)
+        job_id = self.store.enqueue("obj", "fake")
+        tick.run_tick(self.store, self.policy, self.system)
+        self.assertEqual(self.store.get_job(job_id)["state"], "queued")
+        self.assertEqual(self.system.units, {})
+
+    def test_level_not_granted_is_rejected(self):
+        self.policy = self.make_policy(objectives=[objective(max_level=0)])
+        job_id = self.store.enqueue("obj", "fake", level=2)
+        tick.run_tick(self.store, self.policy, self.system)
+        job = self.store.get_job(job_id)
+        self.assertEqual(job["state"], "rejected")
+        self.assertEqual(job["error_class"], "level_not_granted")
+
+    # -- execution -------------------------------------------------------
+    def test_fake_job_succeeds_with_artifact(self):
+        job_id = self.store.enqueue("obj", "fake")
+        self.start_job(job_id)
+        self.assertEqual(executor.job_run(self.store, self.policy, job_id), 0)
+        job = self.store.get_job(job_id)
+        self.assertEqual(job["state"], "succeeded")
+        self.assertTrue(os.path.isfile(os.path.join(job["artifact_dir"], "fake.txt")))
+        self.assertTrue(os.path.isfile(os.path.join(job["artifact_dir"], "verdict.md")))
+
+    def test_fake_job_failure_is_recorded(self):
+        job_id = self.store.enqueue("obj", "fake")
+        self.start_job(job_id)
+        with mock.patch.dict(os.environ, {"MIDE_RUNTIME_FAKE_EXIT": "3"}):
+            self.assertEqual(executor.job_run(self.store, self.policy, job_id), 1)
+        job = self.store.get_job(job_id)
+        self.assertEqual(job["state"], "failed")
+        self.assertEqual(job["exit_code"], 3)
+
+    def test_job_run_refuses_wrong_state(self):
+        job_id = self.store.enqueue("obj", "fake")
+        self.assertEqual(executor.job_run(self.store, self.policy, job_id), 2)
+
+    def test_health_snapshot_in_a_real_worktree(self):
+        repo = os.path.join(self.tmp, "repo")
+        os.makedirs(repo)
+        subprocess.run(["git", "init", "-q", repo], check=True)
+        with open(os.path.join(repo, "README.md"), "w", encoding="utf-8") as handle:
+            handle.write("hello\n")
+        subprocess.run(["git", "-C", repo, "add", "."], check=True)
+        subprocess.run(
+            ["git", "-C", repo, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-qm", "init"],
+            check=True,
+        )
+        job_id = self.store.enqueue("obj", "health-snapshot", repo=repo)
+        job = self.start_job(job_id)
+        self.assertTrue(job["worktree"].startswith(config.workspaces_dir()))
+        self.assertEqual(executor.job_run(self.store, self.policy, job_id), 0)
+        job = self.store.get_job(job_id)
+        self.assertEqual(job["state"], "succeeded")
+        snapshot = json.load(open(os.path.join(job["artifact_dir"], "snapshot.json"), encoding="utf-8"))
+        self.assertTrue(snapshot["git"]["head"]["stdout"])
+        self.assertEqual(snapshot["git"]["status"]["stdout"], "")
+        self.assertFalse(os.path.exists(job["worktree"]))
+
+    # -- digest and status ----------------------------------------------
+    def test_digest_reports_states(self):
+        job_id = self.store.enqueue("obj", "fake")
+        self.start_job(job_id)
+        executor.job_run(self.store, self.policy, job_id)
+        text = digest.render(self.store)
+        self.assertIn("succeeded", text)
+        self.assertIn("job %s" % job_id, text)
+
+    def test_status_json_via_entry_script(self):
+        proc = subprocess.run(
+            [sys.executable, os.path.join(ROOT, "scripts", "mide_runtime.py"), "status", "--json"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=dict(os.environ),
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["version"], "0.1.0")
+        self.assertIn("mode", data)
+        self.assertIn("last_tick_age_seconds", data)
+
+    def test_scripts_mide_dispatches_runtime(self):
+        proc = subprocess.run(
+            ["bash", os.path.join(ROOT, "scripts", "mide"), "runtime", "status", "--json"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=dict(os.environ),
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("mode", json.loads(proc.stdout))
+
+    def test_enqueue_rejects_unknown_objective(self):
+        self.assertEqual(cli.main(["enqueue", "--objective", "nope", "--kind", "fake"]), 1)
+
+    # -- pause and units -------------------------------------------------
+    def test_pause_stops_running_job_and_resume_clears(self):
+        job_id = self.store.enqueue("obj", "fake")
+        tick.run_tick(self.store, self.policy, self.system)
+        self.assertEqual(self.store.get_job(job_id)["state"], "running")
+        self.assertEqual(cli.main(["pause"]), 0)
+        self.assertTrue(os.path.exists(config.pause_flag()))
+        self.assertEqual(self.store.get_job(job_id)["state"], "queued")
+        self.assertEqual(cli.main(["resume"]), 0)
+        self.assertFalse(os.path.exists(config.pause_flag()))
+
+    def test_install_and_uninstall_are_idempotent(self):
+        fake = os.path.join(self.tmp, "systemctl")
+        log = os.path.join(self.tmp, "systemctl.log")
+        with open(fake, "w", encoding="utf-8") as handle:
+            handle.write('#!/bin/sh\necho "$@" >> "%s"\nexit 0\n' % log)
+        os.chmod(fake, 0o755)
+        self.assertEqual(cli.main(["install"]), 0)
+        self.assertEqual(cli.main(["install"]), 0)
+        timer = os.path.join(config.unit_dir(), "mide-runtime.timer")
+        service = os.path.join(config.unit_dir(), "mide-runtime.service")
+        self.assertTrue(os.path.isfile(timer))
+        self.assertTrue(os.path.isfile(service))
+        text = open(timer, encoding="utf-8").read()
+        self.assertIn("OnCalendar=*:0/2", text)
+        self.assertIn("AccuracySec=1s", text)
+        self.assertIn("Persistent=true", text)
+        self.assertEqual(cli.main(["uninstall"]), 0)
+        self.assertFalse(os.path.exists(timer))
+        self.assertFalse(os.path.exists(service))
+
+    def test_install_refuses_unowned_file(self):
+        os.makedirs(config.unit_dir(), exist_ok=True)
+        timer = os.path.join(config.unit_dir(), "mide-runtime.timer")
+        with open(timer, "w", encoding="utf-8") as handle:
+            handle.write("[Timer]\nOnCalendar=daily\n")
+        self.assertEqual(cli.main(["install"]), 1)
+        self.assertIn("OnCalendar=daily", open(timer, encoding="utf-8").read())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

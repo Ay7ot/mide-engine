@@ -359,7 +359,19 @@ mide worktree list                    # show active and closed worktrees
 mide worktree close <name>            # remove it (refuses if dirty)
 mide repo-protect --check             # show branch-protection drift vs GitHub
 mide repo-protect                     # apply .github/ruleset.json
+mide runtime init                     # create the runtime store and a default policy
+mide runtime status                   # mode, last tick, jobs, tokens
+mide runtime report                   # write and print the digest
+mide runtime pause | resume           # stop or allow scheduling
+mide runtime install | uninstall      # systemd user timer (off until installed)
 ```
+
+The autonomous runtime is optional and off by default. `mide runtime install`
+starts a systemd user timer that runs a short-lived tick every two minutes,
+admits work from standing objectives within fixed caps, and records a verdict
+for every job. M0 is L0 and L1 only: observe, report and propose, never edit
+code. Design: [docs/design/autonomous-runtime.md](docs/design/autonomous-runtime.md).
+Operations: [docs/runbooks/autonomous-runtime.md](docs/runbooks/autonomous-runtime.md).
 
 Worktrees use a sibling path (`../<repo>-<slug>-wt`), auto-detect the base
 branch, register themselves in `projects/<name>/worktrees.md`, and refuse to
@@ -452,7 +464,8 @@ only if you have not set your own.
   commands/              slash-command workflows
   adapters/              common.py (shared layer) + one folder per editor
   mcp/mide-memory/  the stdlib MCP server
-  scripts/               mide (CLI) and mide_sync.py (sync/health)
+  scripts/               mide (CLI), mide_sync.py (sync/health), mide_runtime.py (runtime entry)
+  runtime/               autonomous runtime: store, policy, tick, executor, jobs, digest
   templates/             seeds for a new data directory
   tests/                 hermetic tests run by CI (+ golden fixtures)
   evals/                 agent evals, baseline vs current (not CI; costs tokens)
@@ -524,7 +537,7 @@ A maintainer reviews and approves. On approval, any new push dismisses the
 approval, so what is reviewed is exactly what merges. Then it is squash-merged.
 
 CI runs `bash -n scripts/mide`, `python3 -m py_compile`, `tests/test_mide.sh`, `tests/test_adapters.py`, `tests/test_claude_sync.sh`,
-`tests/test_mcp.sh`, `tests/test_ruleset.py`, and `tests/test_evals.py`. Run the
+`tests/test_mcp.sh`, `tests/test_runtime.py`, `tests/test_ruleset.py`, and `tests/test_evals.py`. Run the
 same tests locally before you push and CI should be green.
 
 Maintainers apply protection changes with:

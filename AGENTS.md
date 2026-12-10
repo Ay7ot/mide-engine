@@ -22,7 +22,9 @@ a separate data directory (`$MIDE_DATA`, default `~/Mide/data`).
 | `adapters/<editor>/adapter.py` | One adapter per editor (`opencode`, `claude`); registry in `adapters/__init__.py` |
 | `scripts/mide_sync.py` | `mide sync` / `mide health` entry point that runs the adapters |
 | `mcp/mide-memory/server.py` | Stdlib-only MCP server over stdio |
-| `scripts/mide` | Bootstrap / health / sync / worktree / repo-protect CLI |
+| `scripts/mide` | Bootstrap / health / sync / worktree / repo-protect / runtime CLI |
+| `runtime/` | Autonomous runtime: store, policy, tick, executor, job kinds, digest |
+| `scripts/mide_runtime.py` | `mide runtime` entry point (stdlib Python) |
 | `adapters/claude/hooks/mide_guard.py` | PreToolUse guard enforcing agent bash/edit allowlists in Claude Code |
 | `tests/fixtures/opencode-v1/` | Frozen pre-migration OpenCode files; golden reference for the OpenCode adapter |
 | `tests/` | Hermetic tests. These are what CI runs |
@@ -39,6 +41,7 @@ bash tests/test_mide.sh          # CLI tests
 python3 tests/test_adapters.py  # neutral source, shared layer, OpenCode golden + install
 bash tests/test_claude_sync.sh  # Claude Code adapter + guard tests
 bash tests/test_mcp.sh          # MCP server tests
+python3 tests/test_runtime.py   # autonomous runtime tests (fake systemd, temp dirs)
 python3 tests/test_ruleset.py   # ruleset config guard
 python3 tests/test_evals.py     # agent eval checks fail on the untouched fixture
 bash -n scripts/mide             # shell syntax
@@ -102,6 +105,11 @@ There is no build step and no package manager. Nothing to install.
    researcher is working, and they need a source and date before the plan. The
    `/init-project` baseline may start with `research pending` rows; resolve them
    before the first triggered build. Classify it by blast radius, not code size.
+
+9. The autonomous runtime is opt-in. Never run `mide runtime install`, enable
+   the timer, or touch the real `~/.mide/runtime` in a test or CI step. Tests
+   set `MIDE_RUNTIME_HOME`, `MIDE_DATA`, `MIDE_RUNTIME_UNIT_DIR` and
+   `MIDE_SYSTEMCTL` to temporary paths and use the fake systemd adapter.
 
 ## Memory
 

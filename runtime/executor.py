@@ -1,0 +1,172 @@
+"""Execution: one worktree, one transient unit, one verdict.
+
+The unit runs `mide_runtime.py job-run --job N`, which writes the verdict to
+the store. systemd supervises the process; the store is the source of truth, so
+a killed unit is detected by the next tick rather than by exit-code plumbing.
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import traceback
+
+from . import config
+from . import jobs as jobkinds
+from .store import now
+from .systemd import unit_name
+
+
+def _slug(path):
+    return os.path.basename(path.rstrip("/")) or "repo"
+
+
+def _git(repo, args):
+    return subprocess.run(
+        ["git", "-C", repo] + args,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+
+
+def create_workspace(job):
+    repo = job.get("repo")
+    if not repo:
+        return None
+    path = os.path.join(config.workspaces_dir(), "%s-%s" % (job["id"], _slug(repo)))
+    os.makedirs(config.workspaces_dir(), exist_ok=True)
+    if os.path.exists(path):
+        _git(repo, ["worktree", "remove", "--force", path])
+    proc = _git(repo, ["worktree", "add", "--detach", path, "HEAD"])
+    if proc.returncode != 0:
+        raise RuntimeError("git worktree add failed: %s" % (proc.stderr.strip() or proc.stdout.strip()))
+    return path
+
+
+def remove_workspace(job):
+    repo = job.get("repo")
+    path = job.get("worktree")
+    if not (repo and path and os.path.exists(path)):
+        return
+    _git(repo, ["worktree", "remove", "--force", path])
+    _git(repo, ["worktree", "prune"])
+
+
+def unit_properties(caps):
+    return {
+        "MemoryMax": str(caps["memory_max_bytes"]),
+        "MemorySwapMax": str(caps["memory_swap_max_bytes"]),
+        "CPUQuota": "%d%%" % caps["cpu_quota_percent"],
+        "TasksMax": str(caps["tasks_max"]),
+        "RuntimeMaxSec": "%ds" % caps["max_runtime_seconds"],
+    }
+
+
+def _env():
+    return {
+        "MIDE_HOME": config.mide_home(),
+        "MIDE_DATA": config.data_home(),
+        "MIDE_RUNTIME_HOME": config.runtime_home(),
+    }
+
+
+def launch(store, policy, system, job):
+    job_id = job["id"]
+    unit = unit_name(job_id)
+    worktree = job.get("worktree")
+    if job.get("repo") and not worktree:
+        worktree = create_workspace(job)
+        store.set_fields(job_id, worktree=worktree)
+        job = store.get_job(job_id)
+
+    store.transition(job_id, ["queued"], "running", unit=unit, started_at=now(), heartbeat_at=now())
+    argv = [sys.executable, config.entry_script(), "job-run", "--job", str(job_id)]
+    try:
+        system.run_unit(
+            unit,
+            argv,
+            worktree or config.runtime_home(),
+            _env(),
+            unit_properties(policy["caps"]),
+        )
+    except Exception as exc:
+        store.transition(
+            job_id,
+            ["running"],
+            "failed",
+            ended_at=now(),
+            error_class="launch_failed",
+            verdict="failed",
+            summary=str(exc),
+        )
+        return False
+    return True
+
+
+def job_run(store, policy, job_id):
+    job = store.get_job(job_id)
+    if job is None or job["state"] != "running":
+        return 2
+
+    artifact_dir = os.path.join(config.artifacts_dir(), str(job_id))
+    os.makedirs(artifact_dir, exist_ok=True)
+    workdir = job.get("worktree") or config.runtime_home()
+    ctx = {
+        "workdir": workdir,
+        "artifact_dir": artifact_dir,
+        "runtime_home": config.runtime_home(),
+        "repo": job.get("repo"),
+    }
+
+    handler = jobkinds.KINDS.get(job["kind"])
+    error_text = ""
+    if handler is None:
+        code, artifacts, summary = 1, [], "unknown job kind: %s" % job["kind"]
+    else:
+        try:
+            code, artifacts, summary = handler(job, ctx)
+        except Exception:
+            error_text = traceback.format_exc()
+            code, artifacts, summary = 1, [], "handler raised: %s" % job["kind"]
+
+    store.touch(job_id)
+    verdict_path = os.path.join(artifact_dir, "verdict.md")
+    with open(verdict_path, "w", encoding="utf-8") as handle:
+        handle.write("# Verdict\n\n")
+        handle.write("- job: %s\n- kind: %s\n- exit: %s\n- summary: %s\n" % (job_id, job["kind"], code, summary))
+        for path in artifacts:
+            handle.write("- artifact: %s (%s)\n" % (path, "present" if os.path.exists(path) else "missing"))
+        if error_text:
+            handle.write("\n```\n%s\n```\n" % error_text)
+
+    ok = code == 0 and bool(artifacts) and all(os.path.exists(path) for path in artifacts)
+    store.transition(
+        job_id,
+        ["running"],
+        "verifying",
+        ended_at=now(),
+        exit_code=code,
+        artifact_dir=artifact_dir,
+        summary=summary,
+    )
+    if ok:
+        store.transition(job_id, ["verifying"], "succeeded", verdict="ok")
+    else:
+        store.transition(
+            job_id,
+            ["verifying"],
+            "failed",
+            verdict="failed",
+            error_class="handler_failed",
+        )
+
+    store.conn.execute(
+        "INSERT INTO runs(job_id, agent, model, exit_code, started_at, ended_at, transcript) "
+        "VALUES(?,?,?,?,?,?,?)",
+        (job_id, job["kind"], "none", code, job.get("started_at") or now(), now(), artifact_dir),
+    )
+
+    if not os.environ.get("MIDE_RUNTIME_KEEP_WORKTREE"):
+        remove_workspace(store.get_job(job_id))
+    return 0 if ok else 1

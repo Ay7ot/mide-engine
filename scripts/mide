@@ -495,5 +495,6 @@ case "${1:-health}" in
   targets) mide_sync targets ;;
   worktree) shift; wt_main "$@";;
   repo-protect) shift; rp_main "$@";;
-  *) echo "usage: mide {setup|health|sync [all|<editor>]|sync-opencode|sync-claude|targets|worktree|repo-protect}" ;;
+  runtime) shift; exec "${PY:-python3}" "$MIDE/scripts/mide_runtime.py" "$@";;
+  *) echo "usage: mide {setup|health|sync [all|<editor>]|sync-opencode|sync-claude|targets|worktree|repo-protect|runtime <command>}" ;;
 esac
