@@ -172,8 +172,11 @@ class Store:
 
     # -- schema ---------------------------------------------------------
     def init(self):
-        self.conn.executescript(SCHEMA)
-        row = self.conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+        try:
+            self.conn.executescript(SCHEMA)
+            row = self.conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+        except sqlite3.DatabaseError as exc:
+            raise RuntimeError("store is unreadable: %s" % exc)
         if row is None:
             self.conn.execute(
                 "INSERT INTO meta(key, value) VALUES('schema_version', ?)",

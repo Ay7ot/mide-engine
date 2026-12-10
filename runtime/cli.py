@@ -240,7 +240,8 @@ def cmd_pause(args):
     holder = "pause-%s" % os.getpid()
     acquired = _acquire_wait(store, holder, 60)
     stopped = []
-    try:
+
+    def stop_pass():
         for job in store.list_jobs(states=["running", "verifying"], limit=100):
             unit = job.get("unit") if is_valid_unit(job.get("unit")) else unit_name(job["id"])
             system.stop_unit(unit)
@@ -251,6 +252,11 @@ def cmd_pause(args):
                 stopped.append(job["id"])
             except InvalidTransition:
                 continue
+
+    try:
+        stop_pass()
+        time.sleep(0.5)
+        stop_pass()
     finally:
         if acquired:
             store.release_lock("tick", holder)

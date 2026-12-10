@@ -154,6 +154,8 @@ def admit(store, policy, system, ts):
             continue
         if obj["tokens_per_day"] and ledger["tokens"] >= obj["tokens_per_day"]:
             continue
+        if mode_of(policy) != "run":
+            break
         try:
             ok = executor.launch(store, policy, system, job)
         except Exception as exc:
@@ -187,6 +189,7 @@ def cleanup_workspaces(store):
     for job in store.list_jobs(states=["succeeded", "failed", "blocked", "rejected"], limit=200):
         if job.get("worktree"):
             executor.remove_workspace(job)
+            store.set_fields(job["id"], worktree=None)
 
 
 def run_tick(store, policy, system, ts=None):
