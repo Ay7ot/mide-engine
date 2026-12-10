@@ -429,8 +429,8 @@ class Store:
         state = "open" if row["state"] == "resolved" else row["state"]
         first_seen = min(int(row["first_seen"]), first_seen)
         self.conn.execute(
-            "UPDATE opportunities SET last_seen=?, first_seen=?, title=?, detail=?, score=?, state=? WHERE id=?",
-            (ts, first_seen, title, detail, score, state, row["id"]),
+            "UPDATE opportunities SET objective=?, last_seen=?, first_seen=?, title=?, detail=?, score=?, state=? WHERE id=?",
+            (objective, ts, first_seen, title, detail, score, state, row["id"]),
         )
         return row["id"]
 
@@ -493,13 +493,13 @@ class Store:
             resolved += 1
         return resolved
 
-    def resolve_inactive(self, objectives, repos):
+    def resolve_inactive(self, repos):
         rows = self.conn.execute(
             "SELECT id, objective, repo FROM opportunities WHERE state='open'"
         ).fetchall()
         resolved = 0
         for row in rows:
-            if row["objective"] not in objectives or row["repo"] not in repos:
+            if row["repo"] not in repos:
                 self.conn.execute(
                     "UPDATE opportunities SET state='resolved' WHERE id=?", (row["id"],)
                 )
@@ -515,7 +515,7 @@ class Store:
     def mark_observed(self, source, ts):
         self.conn.execute(
             "INSERT INTO observer_state(source, last_run) VALUES(?,?) "
-            "ON CONFLICT(source) DO UPDATE SET last_run=excluded.last_run",
+            "ON CONFLICT(source) DO UPDATE SET last_run=MAX(observer_state.last_run, excluded.last_run)",
             (source, int(ts)),
         )
 

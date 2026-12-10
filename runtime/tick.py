@@ -223,9 +223,8 @@ def run_tick(store, policy, system, ts=None):
         try:
             result["observed"] = observers.observe(store, policy, ts)
             active = [obj for obj in policy["objectives"] if obj["status"] == "active"]
-            names = {obj["name"] for obj in active}
             repos = {repo for obj in active for repo in observers.repos_for(obj)}
-            result["resolved_orphans"] = store.resolve_inactive(names, repos)
+            result["resolved_orphans"] = store.resolve_inactive(repos)
         except Exception as exc:
             store.event("observer.error", "tick", {"error": str(exc)})
             result["observed"] = {"errors": [{"source": "tick", "error": str(exc)}]}
