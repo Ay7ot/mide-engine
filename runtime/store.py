@@ -455,6 +455,13 @@ class Store:
         )
         return [_dict(r) for r in rows]
 
+    def opportunity_group_count(self):
+        row = self.conn.execute(
+            "SELECT COUNT(*) AS n FROM (SELECT 1 FROM opportunities "
+            "WHERE state='open' GROUP BY repo, kind)"
+        ).fetchone()
+        return int(row["n"])
+
     def count_open_opportunities(self):
         row = self.conn.execute(
             "SELECT COUNT(*) AS n FROM opportunities WHERE state='open'"

@@ -713,7 +713,33 @@ class RuntimeTest(unittest.TestCase):
     def test_brief_empty(self):
         text = brief.render_brief(self.store, self.policy)
         self.assertIn("MIDE", text)
+        self.assertIn("running", text)
         self.assertIn("Needs you: nothing.", text)
+
+    def test_brief_includes_blocked_jobs(self):
+        job_id = self.store.enqueue("obj", "fake")
+        self.store.transition(job_id, ["queued"], "running", started_at=storemod.now())
+        self.store.transition(
+            job_id, ["running"], "failed", ended_at=storemod.now(), error_class="x", verdict="failed", summary="boom"
+        )
+        self.store.transition(job_id, ["failed"], "blocked")
+        text = brief.render_brief(self.store, self.policy)
+        self.assertIn("blocked job", text)
+        self.assertIn("boom", text)
+
+    def test_brief_next_waits_for_open_job(self):
+        self.policy = self.make_policy(
+            objectives=[objective(schedule=[{"kind": "fake", "every_minutes": 90}])]
+        )
+        self.store.enqueue("obj", "fake")
+        self.assertIn("waiting for open job", brief.render_brief(self.store, self.policy))
+
+    def test_brief_reports_more_groups(self):
+        for index, kind in enumerate(("ci-red", "pr-conflict", "pr-waiting", "dirty-tree")):
+            self.store.upsert_opportunity(
+                "obj", "/repo/%d" % index, kind, "more-%d" % index, "t", "", 1.0 + index
+            )
+        self.assertIn("+1 more group", brief.render_brief(self.store, self.policy))
 
     def test_brief_lists_opportunity(self):
         self.store.upsert_opportunity(

@@ -34,8 +34,9 @@ silence. Check `systemctl --user list-timers mide-runtime.timer` and
 ## Brief
 
 `mide runtime brief` prints the one-screen summary the mobile client reads, and
-rewrites `~/.mide/runtime/reports/latest-brief.md` on every tick.
-`mide runtime brief --json` is the same data for a client.
+rewrites `~/.mide/runtime/reports/latest-brief.md` on most ticks (a tick that is
+locked leaves the previous brief). `mide runtime brief --json` is the same data
+for a client.
 
 ## Opportunities
 
