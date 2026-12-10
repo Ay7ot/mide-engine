@@ -26,7 +26,7 @@ jobs:
         run: bash -n scripts/mide && bash -n scripts/eng
 
       - name: Syntax check (python)
-        run: python3 -m py_compile mcp/mide-memory/server.py mcp/engineering-memory/server.py scripts/mide_sync.py scripts/eos_sync.py adapters/common.py adapters/opencode/adapter.py adapters/claude/adapter.py adapters/claude/hooks/mide_guard.py adapters/claude/hooks/eos_guard.py
+        run: python3 -m py_compile mcp/mide-memory/server.py mcp/engineering-memory/server.py scripts/mide_sync.py scripts/eos_sync.py scripts/mide_runtime.py runtime/__init__.py runtime/config.py runtime/store.py runtime/policy.py runtime/systemd.py runtime/jobs.py runtime/executor.py runtime/tick.py runtime/digest.py runtime/cli.py adapters/common.py adapters/opencode/adapter.py adapters/claude/adapter.py adapters/claude/hooks/mide_guard.py adapters/claude/hooks/eos_guard.py
 
       - name: Script tests
         run: bash tests/test_mide.sh
@@ -39,6 +39,9 @@ jobs:
 
       - name: MCP tests
         run: bash tests/test_mcp.sh
+
+      - name: Runtime tests
+        run: python3 tests/test_runtime.py
 
       - name: Agent eval harness self-check
         run: python3 tests/test_evals.py
