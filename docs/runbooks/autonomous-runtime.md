@@ -31,6 +31,12 @@ A tick older than 10 minutes while the timer is enabled is a problem, not
 silence. Check `systemctl --user list-timers mide-runtime.timer` and
 `journalctl --user -u mide-runtime.service -n 50`.
 
+## Brief
+
+`mide runtime brief` prints the one-screen summary the mobile client reads, and
+rewrites `~/.mide/runtime/reports/latest-brief.md` on every tick.
+`mide runtime brief --json` is the same data for a client.
+
 ## Opportunities
 
 Observers run during each tick: git every 2 minutes, GitHub every 15. They

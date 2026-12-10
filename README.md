@@ -314,6 +314,7 @@ Two are renamed in Claude Code to avoid its built-in commands.
 | `/review` | `/mide-review` | Review current changes, a branch, a PR, or specific files |
 | `/merge` | same | Run the merge gate: head SHA, reviewer verdict and coverage table, raw verification, CI, and review threads |
 | `/worktree` | same | Create, list, or close git worktrees for features and bug fixes |
+| `/brief` | same | One-screen runtime brief for mobile: what needs a decision, what is running |
 
 ---
 
@@ -362,6 +363,7 @@ mide repo-protect                     # apply .github/ruleset.json
 mide runtime init                     # create the runtime store and a default policy
 mide runtime status                   # mode, last tick, jobs, tokens
 mide runtime report                   # write and print the digest
+mide runtime brief                    # one-screen brief for mobile
 mide runtime observe                  # run git and GitHub observers now
 mide runtime dismiss <id>             # close an opportunity (or --repo/--kind)
 mide runtime pause | resume           # stop or allow scheduling

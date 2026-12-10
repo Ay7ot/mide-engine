@@ -12,6 +12,7 @@ import re
 import uuid
 
 from . import VERSION
+from . import brief
 from . import config
 from . import executor
 from . import observers
@@ -33,6 +34,13 @@ def _log(entry):
     os.makedirs(config.logs_dir(), exist_ok=True)
     with open(os.path.join(config.logs_dir(), "tick.jsonl"), "a", encoding="utf-8") as handle:
         handle.write(json.dumps(entry, sort_keys=True) + "\n")
+
+
+def _write_brief(store, policy):
+    try:
+        brief.write_brief(store, policy)
+    except Exception as exc:
+        store.event("brief.error", "runtime", {"error": str(exc)})
 
 
 def sync_objectives(store, policy):
@@ -200,6 +208,7 @@ def run_tick(store, policy, system, ts=None):
     result = {"mode": mode, "launched": [], "abandoned": [], "scheduled": [], "skipped": None, "observed": {}}
     if mode != "run":
         store.heartbeat(mode, VERSION)
+        _write_brief(store, policy)
         _log({"ts": ts, **result})
         return result
 
@@ -215,6 +224,7 @@ def run_tick(store, policy, system, ts=None):
         store.heartbeat("paused", VERSION)
         result["mode"] = "paused"
         store.release_lock("tick", holder)
+        _write_brief(store, policy)
         _log({"ts": ts, **result})
         return result
     store.heartbeat("run", VERSION)
@@ -236,6 +246,7 @@ def run_tick(store, policy, system, ts=None):
             return result
         result["launched"] = admit(store, policy, system, ts)
         cleanup_workspaces(store)
+        _write_brief(store, policy)
     finally:
         store.release_lock("tick", holder)
     _log({"ts": ts, **result})

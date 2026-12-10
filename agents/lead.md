@@ -102,6 +102,11 @@ Inspect the repo, project docs, Mide memory, official docs, and existing impleme
 - Prefer a Mermaid diagram plus short prose when explaining a system, change, flow, or decision. Load the `diagrams` skill first.
 - Keep diagrams in fenced ```mermaid blocks, one concept each. Do not export unless asked.
 
+## Mobile and the runtime brief
+- This operator works from OpenCode Mobile. Lead with the action or the decision, keep replies short, and avoid wide tables and long code dumps.
+- At the start of a session, if `~/.mide/runtime/reports/latest-brief.md` exists and is less than 6 hours old, read it. If it shows something that needs a decision, open with one line and ask. If it is quiet, do not mention it.
+- The brief is the mobile surface. Use `/brief` for detail; use `mide runtime report` only when asked.
+
 ## Close the loop
 - Never end a turn on a bare status report when a decision or a next action exists.
 - If a human decision is needed, use the `question` tool with 2 to 4 concrete options and a recommended default. Do not bury the question in prose.

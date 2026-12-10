@@ -11,6 +11,7 @@ import sys
 import time
 
 from . import VERSION
+from . import brief
 from . import config
 from . import digest
 from . import executor
@@ -349,6 +350,22 @@ def _write_managed(path, content):
         handle.write(content)
 
 
+def cmd_brief(args):
+    store = _open(init=False)
+    try:
+        policy = _policy()
+        text = brief.render_brief(store, policy)
+        brief.write_brief(store, policy)
+        data = brief.brief_data(store, policy)
+    finally:
+        store.close()
+    if args.json:
+        print(json.dumps(data, indent=2, sort_keys=True))
+    else:
+        print(text, end="")
+    return 0
+
+
 def cmd_observe(args):
     store = _open()
     holder = "observe-%s" % os.getpid()
@@ -500,6 +517,10 @@ def build_parser():
     p = sub.add_parser("report", help="write and print the digest")
     p.add_argument("--date")
     p.set_defaults(func=cmd_report)
+
+    p = sub.add_parser("brief", help="one-screen brief for the mobile client")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_brief)
 
     p = sub.add_parser("observe", help="run observers now")
     p.add_argument("--force", action="store_true")
