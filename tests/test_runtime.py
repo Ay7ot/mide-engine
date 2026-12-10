@@ -323,6 +323,10 @@ class RuntimeTest(unittest.TestCase):
             ["git", "-C", repo, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-qm", "init"],
             check=True,
         )
+        subprocess.run(
+            ["git", "-C", repo, "remote", "add", "origin", "https://github.com/example/repo.git"],
+            check=True,
+        )
         return repo
 
     def test_repo_job_retry_recreates_worktree(self):
@@ -466,6 +470,31 @@ class RuntimeTest(unittest.TestCase):
             )
         self.assertEqual(self.store.dismiss_matching("/repo/x", "pr-conflict"), 2)
         self.assertEqual(self.store.count_open_opportunities(), 0)
+
+    def test_md_strips_newlines(self):
+        self.assertNotIn("\n", digest._md("x\n## Needs attention"))
+        self.assertNotIn("\u202e", digest._md("x\u202ey"))
+
+    def test_git_observer_rejects_non_repo(self):
+        self.policy = self.make_policy(objectives=[objective(repos=[self.tmp])])
+        result = observers.observe(self.store, self.policy, storemod.now(), force=True, gh_bin="false")
+        self.assertTrue(result["errors"])
+        self.assertGreaterEqual(self.store.count_events("observer.error", 0), 1)
+
+    def test_github_observer_rejects_non_github_remote(self):
+        repo = self.make_repo("gitlab-repo")
+        subprocess.run(
+            ["git", "-C", repo, "remote", "set-url", "origin", "https://gitlab.com/x/y.git"], check=True
+        )
+        with self.assertRaises(RuntimeError):
+            observers.observe_github(repo, gh_bin="false")
+
+    def test_resolve_inactive(self):
+        self.store.upsert_opportunity("gone", "/old/repo", "ci-red", "orphan-1", "t", "", 1.0)
+        self.assertEqual(self.store.resolve_inactive({"obj"}, {"/repo/x"}), 1)
+        self.assertEqual(
+            self.store.list_opportunities(states=("resolved",))[0]["state"], "resolved"
+        )
 
     def test_stale_opportunity_resolves(self):
         opp_id = self.store.upsert_opportunity("obj", "/repo", "ci-red", "fp-4", "one", "", 10.0)

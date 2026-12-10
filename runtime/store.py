@@ -202,13 +202,18 @@ class Store:
             row = self.conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
         except sqlite3.DatabaseError as exc:
             raise RuntimeError("store is unreadable: %s" % exc)
+        if not self.integrity_ok():
+            raise RuntimeError("store integrity check failed: %s" % self.path)
         if row is None:
             self.conn.execute(
                 "INSERT INTO meta(key, value) VALUES('schema_version', ?)",
                 (str(SCHEMA_VERSION),),
             )
         else:
-            current = int(row["value"])
+            try:
+                current = int(row["value"])
+            except ValueError:
+                raise RuntimeError("store schema version is unreadable: %r" % row["value"])
             if current > SCHEMA_VERSION:
                 raise RuntimeError(
                     "store schema version %s is newer than %s; refusing to run"
@@ -219,8 +224,6 @@ class Store:
                     "UPDATE meta SET value=? WHERE key='schema_version'",
                     (str(SCHEMA_VERSION),),
                 )
-        if not self.integrity_ok():
-            raise RuntimeError("store integrity check failed: %s" % self.path)
         return self
 
     def integrity_ok(self):
@@ -235,10 +238,19 @@ class Store:
             raise RuntimeError("store is unreadable: %s" % exc)
         if row is None:
             raise RuntimeError("store has no schema version; run 'mide runtime init'")
-        if int(row["value"]) != SCHEMA_VERSION:
+        try:
+            current = int(row["value"])
+        except ValueError:
+            raise RuntimeError("store schema version is unreadable: %r" % row["value"])
+        if current < SCHEMA_VERSION:
             raise RuntimeError(
-                "store schema version %s, expected %s; refusing to run"
-                % (row["value"], SCHEMA_VERSION)
+                "store schema version %s; run 'mide runtime init' to migrate to %s"
+                % (current, SCHEMA_VERSION)
+            )
+        if current > SCHEMA_VERSION:
+            raise RuntimeError(
+                "store schema version %s is newer than %s; refusing to run"
+                % (current, SCHEMA_VERSION)
             )
         if not self.quick_check_ok():
             raise RuntimeError("store integrity check failed: %s" % self.path)
@@ -479,6 +491,19 @@ class Store:
                 continue
             self.conn.execute("UPDATE opportunities SET state='resolved' WHERE id=?", (row["id"],))
             resolved += 1
+        return resolved
+
+    def resolve_inactive(self, objectives, repos):
+        rows = self.conn.execute(
+            "SELECT id, objective, repo FROM opportunities WHERE state='open'"
+        ).fetchall()
+        resolved = 0
+        for row in rows:
+            if row["objective"] not in objectives or row["repo"] not in repos:
+                self.conn.execute(
+                    "UPDATE opportunities SET state='resolved' WHERE id=?", (row["id"],)
+                )
+                resolved += 1
         return resolved
 
     def observer_due(self, source, interval, ts):
