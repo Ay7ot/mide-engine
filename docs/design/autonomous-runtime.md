@@ -207,7 +207,7 @@ stateDiagram-v2
   accDescr: A job is admitted from an opportunity, queued, run in a capped unit, verified, then succeeds, retries, or blocks for a human.
   [*] --> admitted: score above threshold
   admitted --> queued: budget and slot available
-  admitted --> rejected: budget or policy says no
+  admitted --> rejected: policy says no
   queued --> running: unit started
   running --> verifying: agent exit 0
   running --> failed: nonzero exit or timeout
@@ -250,6 +250,10 @@ Grants are scoped per objective: `repo`, `action class`, `max level`,
 get deploy rights. Launch refuses when the job level exceeds the objective
 ceiling, the action is not granted, or the budget is exhausted, and records the
 refusal as an event.
+
+The code also enforces a hard ceiling of L1 (`RUNTIME_MAX_LEVEL`) until the M2
+sandbox exists, independent of what an objective grants. A policy that says
+`max_level: 4` cannot admit a level-2 job today.
 
 ## 11. Objectives and opportunities
 
@@ -391,6 +395,10 @@ also the real cost here: CPU and IO on a host that serves production. Every
 launch is gated on an estimate from historical runs of the same kind, and the
 actual is recorded. Usage the run output does not expose is recorded as tokens
 with a flag rather than guessed.
+
+Token accounting is inert in M0 because there is no model call: the ledger
+records jobs, and `max_tokens_per_job` is validated but not exercised. M1
+enforces both when the first agent run lands.
 
 ## 17. System design component table
 

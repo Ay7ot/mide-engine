@@ -21,7 +21,11 @@ def _clean(value):
 
 def render(store, day=None):
     day = day or utc_day()
-    jobs = [job for job in store.list_jobs(limit=500) if utc_day(job["created_at"]) == day]
+    jobs = [
+        job
+        for job in store.list_jobs(limit=500)
+        if utc_day(job.get("ended_at") or job["created_at"]) == day
+    ]
     counts = {}
     for job in jobs:
         counts[job["state"]] = counts.get(job["state"], 0) + 1

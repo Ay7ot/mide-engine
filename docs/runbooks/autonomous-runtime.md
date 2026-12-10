@@ -52,9 +52,17 @@ mide runtime jobs --state blocked
 ```
 
 Common causes: the objective is not active, the level exceeds the grant, the
-retry budget is spent, or the unit was abandoned. Fix the cause, then requeue by
-editing the job state only through a deliberate command. M0 has no `retry`
-subcommand; enqueue a fresh job if the work still matters.
+retry budget is spent, or the unit was abandoned. Fix the cause, then requeue
+it:
+
+```sh
+mide runtime unblock <id>
+```
+
+Unblock resets the attempt counter, so the job gets a fresh retry budget. A
+blocked job suppresses new scheduled jobs of the same objective and kind until
+it is cleared, which is deliberate: it stops a failing objective from filling
+the queue every interval.
 
 ## The timer stopped
 
@@ -81,7 +89,8 @@ ls ~/.mide/runtime/artifacts/
 
 Artifacts and the transcript path are kept after a failure; worktrees are
 removed. Set `MIDE_RUNTIME_KEEP_WORKTREE=1` for a single debugging run if you
-need the checkout.
+need the checkout; the variable is forwarded to the unit, so it applies to
+tick-launched jobs.
 
 ## Uninstall
 

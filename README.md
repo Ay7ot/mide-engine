@@ -363,6 +363,7 @@ mide runtime init                     # create the runtime store and a default p
 mide runtime status                   # mode, last tick, jobs, tokens
 mide runtime report                   # write and print the digest
 mide runtime pause | resume           # stop or allow scheduling
+mide runtime unblock <id>             # requeue a blocked job
 mide runtime install | uninstall      # systemd user timer (off until installed)
 ```
 

@@ -46,14 +46,14 @@ PRs, the container sandbox, a web UI, Postgres, Redis.
 | ID | Task | Depends on | Acceptance |
 |---|---|---|---|
 | T1 | Store: schema, migrations, WAL, backups | none | `mide runtime init` twice is a no-op; schema version row; `PRAGMA integrity_check` ok; WAL plus `synchronous=FULL` and `busy_timeout=5000` set on every connection; a corrupt DB is detected and refused, not overwritten |
-| T2 | Policy loader: levels, caps, grants, cooldowns | T1 | Missing or invalid `policy.json` fails closed with a clear error; unknown keys rejected; defaults documented |
+| T2 | Policy loader: levels, caps, schedule | T1 | Missing or invalid `policy.json` fails closed with a clear error; unknown keys rejected; defaults documented. Grants and per-kind cooldowns are deferred to M1/M2 and recorded here, not silently dropped |
 | T3 | Tick: lock, reconcile, heartbeat, events | T1, T2 | Two concurrent ticks launch at most one unit; a job whose unit is inactive and heartbeat stale is marked `failed (abandoned)`; heartbeat row updates each tick |
 | T4 | Systemd adapter: `run_unit`, `is_active`, `stop_unit`, list | T3 | Fake adapter drives tests without systemd; real adapter verified on the host; unit names are `mide-job-<id>` and `--collect` is set; no `IOWeight` is attempted because `io` is not delegated |
 | T5 | Executor: worktree, unit launch, transcript, verdict | T3, T4 | Worktree is created under the sibling convention; the unit's cwd is the worktree; artifacts are written before the worktree is removed; transcript path recorded |
 | T6 | `health-snapshot` job | T5 | Writes git status, disk, memory and `agent-guard` readings into `artifacts/<job>/`; exit 0; verdict `succeeded`; no network |
 | T7 | `fake` job kind | T5 | Configurable exit code and sleep; used by the failure-injection tests |
-| T8 | Ledger and caps | T2, T3 | Job rejected before launch when daily tokens or job count is exhausted; rejection is an event, not an error; ledger keyed by UTC date |
-| T9 | CLI: `init`, `tick --once`, `status`, `jobs`, `job <id>`, `pause`, `resume`, `report`, `install`, `uninstall` | T1..T8 | `mide runtime status --json` is valid JSON with a documented key set; every command is idempotent; `mide runtime` is dispatched from `scripts/mide` |
+| T8 | Ledger and caps | T2, T3 | Admission stops when the daily job or token cap is reached; the job stays queued for the next day rather than rejected; per-objective and global per-objective caps enforced; ledger keyed by UTC date. Token caps are recorded but not exercised until M1 |
+| T9 | CLI: `init`, `tick --once`, `status`, `jobs`, `job <id>`, `enqueue`, `pause`, `resume`, `unblock`, `report`, `install`, `uninstall` | T1..T8 | `mide runtime status --json` is valid JSON with a documented key set; every command is idempotent; `mide runtime` is dispatched from `scripts/mide` |
 | T10 | Unit files and install | T9 | `install` writes timer and service with `OnCalendar=*:0/2`, `AccuracySec=1s`, `Persistent=true`, reloads, enables and starts; `uninstall` removes only what it wrote; install twice changes nothing |
 | T11 | Digest | T9 | `reports/<date>-digest.md` has done, running, blocked, spent; regenerated idempotently |
 | T12 | Tests, CI, docs, ADR | all | `tests/test_runtime.py` in CI; README section; ADR recorded; full engine suite green |

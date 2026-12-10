@@ -147,10 +147,14 @@ def connect(path):
     except OSError:
         pass
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA synchronous=FULL")
-    conn.execute("PRAGMA busy_timeout=5000")
-    conn.execute("PRAGMA foreign_keys=ON")
+    try:
+        conn.execute("PRAGMA busy_timeout=5000")
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=FULL")
+        conn.execute("PRAGMA foreign_keys=ON")
+    except sqlite3.DatabaseError as exc:
+        conn.close()
+        raise RuntimeError("store is unreadable: %s" % exc)
     return conn
 
 
@@ -180,11 +184,29 @@ class Store:
                 "store schema version %s, expected %s; refusing to run"
                 % (row["value"], SCHEMA_VERSION)
             )
+        if not self.integrity_ok():
+            raise RuntimeError("store integrity check failed: %s" % self.path)
         return self
 
     def integrity_ok(self):
         row = self.conn.execute("PRAGMA integrity_check").fetchone()
         return row is not None and row[0] == "ok"
+
+    def check(self):
+        """Validate an existing store without creating or migrating it."""
+        try:
+            row = self.conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+        except sqlite3.DatabaseError as exc:
+            raise RuntimeError("store is unreadable: %s" % exc)
+        if row is None:
+            raise RuntimeError("store has no schema version; run 'mide runtime init'")
+        if int(row["value"]) != SCHEMA_VERSION:
+            raise RuntimeError(
+                "store schema version %s, expected %s; refusing to run"
+                % (row["value"], SCHEMA_VERSION)
+            )
+        if not self.integrity_ok():
+            raise RuntimeError("store integrity check failed: %s" % self.path)
 
     # -- objectives -----------------------------------------------------
     def upsert_objective(self, name, spec):
@@ -210,6 +232,14 @@ class Store:
             out.append(spec)
         return out
 
+    def prune_objectives(self, names):
+        names = list(names)
+        if not names:
+            self.conn.execute("DELETE FROM objectives")
+            return
+        placeholders = ",".join("?" * len(names))
+        self.conn.execute("DELETE FROM objectives WHERE name NOT IN (%s)" % placeholders, names)
+
     # -- jobs -----------------------------------------------------------
     def enqueue(self, objective, kind, repo=None, level=0, fingerprint=None, max_attempts=2):
         cur = self.conn.execute(
@@ -224,7 +254,7 @@ class Store:
     def get_job(self, job_id):
         return _dict(self.conn.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone())
 
-    def list_jobs(self, states=None, objective=None, limit=100):
+    def list_jobs(self, states=None, objective=None, limit=100, order="desc"):
         sql = "SELECT * FROM jobs"
         clauses = []
         params = []
@@ -236,7 +266,8 @@ class Store:
             params.append(objective)
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
-        sql += " ORDER BY id DESC LIMIT ?"
+        direction = "ASC" if order == "asc" else "DESC"
+        sql += " ORDER BY id %s LIMIT ?" % direction
         params.append(limit)
         return [_dict(r) for r in self.conn.execute(sql, params)]
 
@@ -306,6 +337,14 @@ class Store:
         ).fetchone()
         return row["ts"]
 
+    def last_job(self, objective, kind):
+        return _dict(
+            self.conn.execute(
+                "SELECT * FROM jobs WHERE objective=? AND kind=? ORDER BY id DESC LIMIT 1",
+                (objective, kind),
+            ).fetchone()
+        )
+
     # -- events ---------------------------------------------------------
     def event(self, kind, source, payload=None):
         self.conn.execute(
@@ -367,7 +406,8 @@ class Store:
             self.conn.execute("COMMIT")
             return True
         except Exception:
-            self.conn.execute("ROLLBACK")
+            if self.conn.in_transaction:
+                self.conn.execute("ROLLBACK")
             raise
 
     def release_lock(self, name, holder):

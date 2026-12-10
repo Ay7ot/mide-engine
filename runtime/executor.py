@@ -6,6 +6,7 @@ a killed unit is detected by the next tick rather than by exit-code plumbing.
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -14,6 +15,7 @@ import traceback
 
 from . import config
 from . import jobs as jobkinds
+from .lifecycle import retry_or_block
 from .store import now
 from .systemd import is_valid_unit, unit_name
 
@@ -23,12 +25,16 @@ def _slug(path):
 
 
 def _git(repo, args):
-    return subprocess.run(
-        ["git", "-C", repo] + args,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    )
+    try:
+        return subprocess.run(
+            ["git", "-C", repo] + args,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=60,
+        )
+    except subprocess.TimeoutExpired as exc:
+        return subprocess.CompletedProcess(["git"] + args, 124, "", "timeout: %s" % exc)
 
 
 def _workspace_root():
@@ -47,7 +53,7 @@ def create_workspace(job):
         return None
     root = _workspace_root()
     os.makedirs(root, exist_ok=True)
-    path = os.path.join(root, "%s-%s" % (job["id"], _slug(repo)))
+    path = os.path.join(root, "mide-%s-%s" % (job["id"], _slug(repo)))
     if not _inside_workspaces(path):
         raise RuntimeError("workspace path escapes the workspace root: %s" % path)
     if os.path.exists(path):
@@ -80,11 +86,21 @@ def unit_properties(caps):
 
 
 def _env():
-    return {
+    env = {
         "MIDE_HOME": config.mide_home(),
         "MIDE_DATA": config.data_home(),
         "MIDE_RUNTIME_HOME": config.runtime_home(),
     }
+    for key in (
+        "MIDE_RUNTIME_KEEP_WORKTREE",
+        "MIDE_RUNTIME_FAKE_SLEEP",
+        "MIDE_RUNTIME_FAKE_EXIT",
+        "MIDE_RUNTIME_GUARD_STATUS",
+        "MIDE_RUNTIME_POLICY",
+    ):
+        if key in os.environ:
+            env[key] = os.environ[key]
+    return env
 
 
 def launch(store, policy, system, job):
@@ -116,6 +132,7 @@ def launch(store, policy, system, job):
             verdict="failed",
             summary=str(exc),
         )
+        retry_or_block(store, store.get_job(job_id))
         return False
     return True
 
@@ -189,12 +206,22 @@ def job_run(store, policy, job_id):
             verdict="failed",
             error_class="handler_failed",
         )
+        retry_or_block(store, store.get_job(job_id))
 
     store.conn.execute(
         "INSERT INTO runs(job_id, agent, model, exit_code, started_at, ended_at, transcript) "
         "VALUES(?,?,?,?,?,?,?)",
         (job_id, job["kind"], "none", code, job.get("started_at") or now(), now(), artifact_dir),
     )
+    os.makedirs(config.logs_dir(), exist_ok=True)
+    with open(os.path.join(config.logs_dir(), "job-%s.jsonl" % job_id), "a", encoding="utf-8") as handle:
+        handle.write(
+            json.dumps(
+                {"ts": now(), "job": job_id, "kind": job["kind"], "state": store.get_job(job_id)["state"], "exit": code, "summary": summary},
+                sort_keys=True,
+            )
+            + "\n"
+        )
 
     if not os.environ.get("MIDE_RUNTIME_KEEP_WORKTREE"):
         remove_workspace(store.get_job(job_id))

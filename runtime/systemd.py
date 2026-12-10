@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import os
 import re
-import shlex
 import subprocess
 
 UNIT_PATTERN = re.compile(r"^mide-job-[0-9]+$")
@@ -22,9 +21,9 @@ def is_valid_unit(name):
 
 
 class RealSystem:
-    def __init__(self, runner="systemd-run", ctl="systemctl"):
-        self.runner = runner
-        self.ctl = ctl
+    def __init__(self, runner=None, ctl=None):
+        self.runner = runner or os.environ.get("MIDE_SYSTEMD_RUN") or "systemd-run"
+        self.ctl = ctl or os.environ.get("MIDE_SYSTEMCTL") or "systemctl"
 
     def run_unit(self, unit, argv, cwd, env, props):
         cmd = [
@@ -41,7 +40,17 @@ class RealSystem:
             cmd.append("--setenv=%s=%s" % (key, value))
         cmd.append("--")
         cmd.extend(argv)
-        subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            subprocess.run(
+                cmd,
+                check=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                timeout=30,
+            )
+        except subprocess.TimeoutExpired:
+            raise RuntimeError("systemd-run timed out for %s" % unit)
 
     def is_active(self, unit):
         try:
@@ -50,8 +59,9 @@ class RealSystem:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
                 text=True,
+                timeout=15,
             )
-        except OSError:
+        except (OSError, subprocess.TimeoutExpired):
             return False
         return proc.stdout.strip() == "active"
 
@@ -61,8 +71,9 @@ class RealSystem:
                 [self.ctl, "--user", "stop", "--", unit],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
+                timeout=15,
             )
-        except OSError:
+        except (OSError, subprocess.TimeoutExpired):
             pass
 
 
@@ -97,8 +108,7 @@ def systemctl(args):
     """Run systemctl --user. MIDE_SYSTEMCTL overrides the binary for tests."""
     binary = os.environ.get("MIDE_SYSTEMCTL") or "systemctl"
     cmd = [binary, "--user"] + list(args)
-    return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-
-
-def describe(cmd):
-    return " ".join(shlex.quote(part) for part in cmd)
+    try:
+        return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60)
+    except subprocess.TimeoutExpired as exc:
+        return subprocess.CompletedProcess(cmd, 124, "", "timeout: %s" % exc)

@@ -30,6 +30,10 @@ ALLOWED_SCHEDULE = {"kind", "every_minutes", "repo"}
 STATUSES = {"active", "paused", "completed", "cancelled"}
 LEVELS = {0, 1, 2, 3, 4}
 
+# Hard ceiling enforced in code, independent of what an objective grants.
+# Raise this only when the sandbox for the next level exists.
+RUNTIME_MAX_LEVEL = 1
+
 # Upper bounds so a typo cannot remove the runaway control. Zero means "no
 # per-objective cap" for an objective field, and "no allowance" for a global
 # cap; the two are deliberately different and documented in the runbook.
@@ -100,7 +104,14 @@ def validate(policy, kinds):
     merged = dict(DEFAULT_CAPS)
     merged.update(caps)
     for key, value in merged.items():
-        minimum = 1 if key in ("max_concurrent", "max_runtime_seconds", "stale_after_seconds") else 0
+        minimum = 1 if key in (
+            "max_concurrent",
+            "max_runtime_seconds",
+            "stale_after_seconds",
+            "memory_max_bytes",
+            "cpu_quota_percent",
+            "tasks_max",
+        ) else 0
         _require_int(value, "caps.%s" % key, minimum, MAX_CAPS[key])
     if merged["max_runtime_seconds"] < 1:
         raise PolicyError("caps.max_runtime_seconds must be >= 1")
@@ -124,10 +135,10 @@ def validate(policy, kinds):
             raise PolicyError("duplicate objective name: %s" % name)
         seen.add(name)
         status = obj.get("status", "active")
-        if status not in STATUSES:
+        if not isinstance(status, str) or status not in STATUSES:
             raise PolicyError("%s.status must be one of %s" % (where, ", ".join(sorted(STATUSES))))
         level = obj.get("max_level", 0)
-        if isinstance(level, bool) or level not in LEVELS:
+        if isinstance(level, bool) or not isinstance(level, int) or level not in LEVELS:
             raise PolicyError("%s.max_level must be 0..4" % where)
         repos = obj.get("repos", [])
         if not isinstance(repos, list):
@@ -146,7 +157,7 @@ def validate(policy, kinds):
             if unknown:
                 raise PolicyError("%s has unknown keys: %s" % (swhere, ", ".join(sorted(unknown))))
             kind = entry.get("kind")
-            if kind not in kinds:
+            if not isinstance(kind, str) or kind not in kinds:
                 raise PolicyError("%s.kind must be one of %s" % (swhere, ", ".join(sorted(kinds))))
             every = _require_int(entry.get("every_minutes"), "%s.every_minutes" % swhere, 1, 525600)
             repo = entry.get("repo")
@@ -201,5 +212,10 @@ def objective(policy, name):
     return None
 
 
-def level_allowed(obj, level):
-    return obj is not None and int(level) <= int(obj["max_level"])
+def level_allowed(obj, level, ceiling=None):
+    if obj is None:
+        return False
+    limit = int(obj["max_level"])
+    if ceiling is not None:
+        limit = min(limit, int(ceiling))
+    return int(level) <= limit

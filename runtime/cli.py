@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 import time
@@ -20,7 +21,14 @@ from .store import InvalidTransition, Store, utc_day
 from .systemd import RealSystem, is_valid_unit, systemctl, unit_name
 
 
-def _open():
+def _open(init=True):
+    if not init:
+        path = config.db_path()
+        if not os.path.exists(path):
+            raise RuntimeError("runtime store not found: run 'mide runtime init'")
+        store = Store(path)
+        store.check()
+        return store
     config.ensure_dirs()
     store = Store(config.db_path())
     store.init()
@@ -94,6 +102,7 @@ def _status(store, policy):
     return {
         "version": VERSION,
         "mode": tick.mode_of(policy),
+        "day": utc_day(),
         "last_tick": last["ts"] if last else None,
         "last_tick_age_seconds": (nowts - int(last["ts"])) if last else None,
         "jobs": counts,
@@ -105,7 +114,7 @@ def _status(store, policy):
 
 
 def cmd_status(args):
-    store = _open()
+    store = _open(init=False)
     try:
         policy = _policy()
         data = _status(store, policy)
@@ -116,7 +125,7 @@ def cmd_status(args):
         return 0
     print("mode: %s" % data["mode"])
     print("last tick: %s (%s)" % (_fmt(data["last_tick"]), "age %ss" % data["last_tick_age_seconds"] if data["last_tick_age_seconds"] is not None else "never"))
-    print("today: %d jobs, %d tokens" % (data["today"]["jobs"], data["today"]["tokens"]))
+    print("today (UTC %s): %d jobs, %d tokens" % (data["day"], data["today"]["jobs"], data["today"]["tokens"]))
     for state, count in sorted(data["jobs"].items()):
         print("  %-10s %d" % (state, count))
     for obj in data["objectives"]:
@@ -125,7 +134,7 @@ def cmd_status(args):
 
 
 def cmd_jobs(args):
-    store = _open()
+    store = _open(init=False)
     try:
         states = [args.state] if args.state else None
         rows = store.list_jobs(states=states, limit=args.limit)
@@ -148,7 +157,7 @@ def cmd_jobs(args):
 
 
 def cmd_job(args):
-    store = _open()
+    store = _open(init=False)
     try:
         job = store.get_job(args.id)
     finally:
@@ -188,22 +197,66 @@ def cmd_enqueue(args):
     return 0
 
 
+def _acquire_wait(store, holder, ttl, timeout=10.0):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if store.acquire_lock("tick", holder, ttl):
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def cmd_unblock(args):
+    store = _open()
+    try:
+        job = store.get_job(args.id)
+        if job is None:
+            print("no such job: %s" % args.id, file=sys.stderr)
+            return 1
+        if job["state"] != "blocked":
+            print("job %s is %s, not blocked" % (args.id, job["state"]), file=sys.stderr)
+            return 1
+        store.transition(
+            args.id,
+            ["blocked"],
+            "queued",
+            attempt=1,
+            error_class=None,
+            verdict=None,
+            summary="unblocked by operator",
+        )
+    finally:
+        store.close()
+    print("queued job %s" % args.id)
+    return 0
+
+
 def cmd_pause(args):
     os.makedirs(config.runtime_home(), exist_ok=True)
     with open(config.pause_flag(), "w", encoding="utf-8") as handle:
         handle.write("paused %s\n" % _fmt(int(time.time())))
     store = _open()
     system = RealSystem()
+    holder = "pause-%s" % os.getpid()
+    acquired = _acquire_wait(store, holder, 60)
     stopped = []
     try:
-        for job in store.list_jobs(states=["running"], limit=100):
+        for job in store.list_jobs(states=["running", "verifying"], limit=100):
             unit = job.get("unit") if is_valid_unit(job.get("unit")) else unit_name(job["id"])
             system.stop_unit(unit)
-            store.transition(job["id"], ["running"], "failed", ended_at=int(time.time()), error_class="paused", verdict="failed", summary="paused by operator")
-            store.transition(job["id"], ["failed"], "queued", attempt=int(job["attempt"]))
-            stopped.append(job["id"])
+            try:
+                store.transition(job["id"], [job["state"]], "failed", ended_at=int(time.time()), error_class="paused", verdict="failed", summary="paused by operator")
+                store.transition(job["id"], ["failed"], "queued", attempt=int(job["attempt"]))
+                store.set_fields(job["id"], unit=None, started_at=None, heartbeat_at=None)
+                stopped.append(job["id"])
+            except InvalidTransition:
+                continue
     finally:
+        if acquired:
+            store.release_lock("tick", holder)
         store.close()
+    if not acquired:
+        print("warning: a tick did not release the lock; a unit may have started before the pause", file=sys.stderr)
     print("paused; stopped %d running job(s)" % len(stopped))
     return 0
 
@@ -220,7 +273,7 @@ def cmd_resume(args):
 def cmd_report(args):
     if args.date and not re.match(r"^\d{4}-\d{2}-\d{2}$", args.date):
         raise RuntimeError("--date must be YYYY-MM-DD")
-    store = _open()
+    store = _open(init=False)
     try:
         day = args.date or utc_day()
         text = digest.render(store, day)
@@ -242,6 +295,7 @@ Description=Mide autonomous runtime tick
 [Service]
 Type=oneshot
 ExecStart={python} {entry} tick
+TimeoutStartSec=600
 Environment=MIDE_HOME={mide}
 Environment=MIDE_DATA={data}
 Environment=MIDE_RUNTIME_HOME={runtime}
@@ -276,6 +330,9 @@ def _write_managed(path, content):
 
 
 def cmd_install(args):
+    _policy()
+    check = _open()
+    check.close()
     config.ensure_dirs()
     paths = {
         "MIDE_HOME": config.mide_home(),
@@ -352,6 +409,7 @@ def build_parser():
     p.set_defaults(func=cmd_policy_check)
 
     p = sub.add_parser("tick", help="run one scheduler tick")
+    p.add_argument("--once", action="store_true", help="accepted for clarity; a tick is always one pass")
     p.set_defaults(func=cmd_tick)
 
     p = sub.add_parser("status", help="show runtime state")
@@ -375,6 +433,10 @@ def build_parser():
 
     p = sub.add_parser("pause", help="stop scheduling and stop running jobs")
     p.set_defaults(func=cmd_pause)
+
+    p = sub.add_parser("unblock", help="requeue a blocked job after a human decision")
+    p.add_argument("id", type=int)
+    p.set_defaults(func=cmd_unblock)
 
     p = sub.add_parser("resume", help="clear the pause flag")
     p.set_defaults(func=cmd_resume)
@@ -403,6 +465,6 @@ def main(argv=None):
         return 2
     try:
         return args.func(args)
-    except (policymod.PolicyError, RuntimeError, InvalidTransition) as exc:
+    except (policymod.PolicyError, RuntimeError, InvalidTransition, sqlite3.DatabaseError) as exc:
         print("mide runtime: %s" % exc, file=sys.stderr)
         return 1

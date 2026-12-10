@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import uuid
 
 from . import VERSION
 from . import config
 from . import executor
 from . import policy as policymod
+from .lifecycle import retry_or_block
 from .store import now, utc_day
 from .systemd import unit_name
 
@@ -35,6 +37,7 @@ def _log(entry):
 def sync_objectives(store, policy):
     for obj in policy["objectives"]:
         store.upsert_objective(obj["name"], obj)
+    store.prune_objectives(obj["name"] for obj in policy["objectives"])
 
 
 def reject(store, job, reason):
@@ -47,14 +50,6 @@ def reject(store, job, reason):
         verdict="rejected",
         summary=reason,
     )
-
-
-def retry_or_block(store, job):
-    if int(job["attempt"]) < int(job["max_attempts"]):
-        store.transition(job["id"], ["failed"], "queued", attempt=int(job["attempt"]) + 1)
-    else:
-        store.transition(job["id"], ["failed"], "blocked")
-        executor.remove_workspace(store.get_job(job["id"]))
 
 
 def reconcile(store, policy, system, ts):
@@ -95,6 +90,9 @@ def schedule_due(store, policy, ts):
             last = store.last_job_at(obj["name"], kind)
             if last is not None and ts - int(last) < entry["every_minutes"] * 60:
                 continue
+            previous = store.last_job(obj["name"], kind)
+            if previous is not None and previous["state"] == "rejected" and last is not None and ts - int(last) < 21600:
+                continue
             repo = entry.get("repo")
             if repo is None and obj["repos"]:
                 repo = obj["repos"][0]
@@ -109,7 +107,26 @@ def schedule_due(store, policy, ts):
     return scheduled
 
 
+def _swap_mib():
+    path = os.environ.get("MIDE_RUNTIME_GUARD_STATUS", "/var/lib/agent-guard/last-status")
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            text = handle.read()
+    except OSError:
+        return None
+    match = re.search(r"agent_swap=(\d+)MiB", text)
+    return int(match.group(1)) if match else None
+
+
+def backpressure(limit_mib=2048):
+    """No new job while the agent slice is swapping hard."""
+    swap = _swap_mib()
+    return swap is not None and swap >= limit_mib
+
+
 def admit(store, policy, system, ts):
+    if backpressure():
+        return []
     caps = policy["caps"]
     slots = caps["max_concurrent"] - store.active_count()
     if slots <= 0:
@@ -117,7 +134,7 @@ def admit(store, policy, system, ts):
     day = utc_day(ts)
     total = store.ledger_total(day)
     launched = []
-    queued = sorted(store.list_jobs(states=["queued"], limit=50), key=lambda job: job["id"])
+    queued = store.list_jobs(states=["queued"], limit=200, order="asc")
     for job in queued:
         if slots <= 0 or total["jobs"] >= caps["max_jobs_per_day"] or total["tokens"] >= caps["max_tokens_per_day"]:
             break
@@ -127,10 +144,12 @@ def admit(store, policy, system, ts):
             continue
         if obj["status"] != "active":
             continue
-        if not policymod.level_allowed(obj, job["level"]):
+        if not policymod.level_allowed(obj, job["level"], policymod.RUNTIME_MAX_LEVEL):
             reject(store, job, "level_not_granted")
             continue
         ledger = store.ledger(day, job["objective"])
+        if caps["max_jobs_per_objective_per_day"] and ledger["jobs"] >= caps["max_jobs_per_objective_per_day"]:
+            continue
         if obj["jobs_per_day"] and ledger["jobs"] >= obj["jobs_per_day"]:
             continue
         if obj["tokens_per_day"] and ledger["tokens"] >= obj["tokens_per_day"]:
@@ -159,6 +178,17 @@ def admit(store, policy, system, ts):
     return launched
 
 
+def cleanup_workspaces(store):
+    """Remove worktrees for jobs that can no longer use them.
+
+    Covers launch failures and blocks, where `job_run` never got to clean up.
+    Artifacts stay; only the checkout goes.
+    """
+    for job in store.list_jobs(states=["succeeded", "failed", "blocked", "rejected"], limit=200):
+        if job.get("worktree"):
+            executor.remove_workspace(job)
+
+
 def run_tick(store, policy, system, ts=None):
     ts = ts or now()
     mode = mode_of(policy)
@@ -175,11 +205,18 @@ def run_tick(store, policy, system, ts=None):
         _log({"ts": ts, **result})
         return result
     store.heartbeat(mode, VERSION)
+    if mode_of(policy) != "run":
+        result["mode"] = "paused"
+        store.release_lock("tick", holder)
+        _log({"ts": ts, **result})
+        return result
     try:
         sync_objectives(store, policy)
         result["abandoned"] = reconcile(store, policy, system, ts)
         result["scheduled"] = schedule_due(store, policy, ts)
+        store.acquire_lock("tick", holder, ttl)
         result["launched"] = admit(store, policy, system, ts)
+        cleanup_workspaces(store)
     finally:
         store.release_lock("tick", holder)
     _log({"ts": ts, **result})

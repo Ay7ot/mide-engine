@@ -250,6 +250,64 @@ class RuntimeTest(unittest.TestCase):
         self.assertFalse(os.path.exists(stale))
         self.assertTrue(os.path.isfile(os.path.join(artifact_dir, "fake.txt")))
 
+    def test_global_level_ceiling_beats_objective_grant(self):
+        self.policy = self.make_policy(objectives=[objective(max_level=4)])
+        job_id = self.store.enqueue("obj", "fake", level=2)
+        tick.run_tick(self.store, self.policy, self.system)
+        job = self.store.get_job(job_id)
+        self.assertEqual(job["state"], "rejected")
+        self.assertEqual(job["error_class"], "level_not_granted")
+
+    def test_per_objective_cap_blocks_second_job(self):
+        self.policy = self.make_policy(caps={"max_jobs_per_objective_per_day": 1})
+        first = self.store.enqueue("obj", "fake")
+        second = self.store.enqueue("obj", "fake")
+        tick.run_tick(self.store, self.policy, self.system)
+        self.assertEqual(self.store.get_job(first)["state"], "running")
+        self.assertEqual(self.store.get_job(second)["state"], "queued")
+
+    def test_unblock_requeues_a_blocked_job(self):
+        job_id = self.store.enqueue("obj", "fake")
+        self.start_job(job_id)
+        with mock.patch.dict(os.environ, {"MIDE_RUNTIME_FAKE_EXIT": "3"}):
+            executor.job_run(self.store, self.policy, job_id)
+        self.start_job(job_id)
+        with mock.patch.dict(os.environ, {"MIDE_RUNTIME_FAKE_EXIT": "3"}):
+            executor.job_run(self.store, self.policy, job_id)
+        self.assertEqual(self.store.get_job(job_id)["state"], "blocked")
+        self.assertEqual(cli.main(["unblock", str(job_id)]), 0)
+        job = self.store.get_job(job_id)
+        self.assertEqual(job["state"], "queued")
+        self.assertEqual(job["attempt"], 1)
+
+    def test_corrupt_store_is_refused(self):
+        path = os.path.join(self.tmp, "bad.db")
+        with open(path, "wb") as handle:
+            handle.write(b"not a database")
+        with self.assertRaises(RuntimeError):
+            storemod.Store(path)
+
+    def test_pause_calls_stop_on_the_unit(self):
+        fake = os.path.join(self.tmp, "systemctl")
+        log = os.path.join(self.tmp, "systemctl.log")
+        with open(fake, "w", encoding="utf-8") as handle:
+            handle.write('#!/bin/sh\necho "$@" >> "%s"\nexit 0\n' % log)
+        os.chmod(fake, 0o755)
+        job_id = self.store.enqueue("obj", "fake")
+        tick.run_tick(self.store, self.policy, self.system)
+        with mock.patch.dict(os.environ, {"MIDE_SYSTEMCTL": fake}):
+            self.assertEqual(cli.main(["pause"]), 0)
+        self.assertIn("stop", open(log, encoding="utf-8").read())
+        self.assertEqual(self.store.get_job(job_id)["state"], "queued")
+
+    def test_status_includes_utc_day(self):
+        store = cli._open(init=False)
+        try:
+            data = cli._status(store, self.policy)
+        finally:
+            store.close()
+        self.assertEqual(data["day"], storemod.utc_day())
+
     def test_pause_blocks_new_work(self):
         with open(config.pause_flag(), "w", encoding="utf-8") as handle:
             handle.write("paused\n")
@@ -284,14 +342,32 @@ class RuntimeTest(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(job["artifact_dir"], "fake.txt")))
         self.assertTrue(os.path.isfile(os.path.join(job["artifact_dir"], "verdict.md")))
 
-    def test_fake_job_failure_is_recorded(self):
+    def test_fake_job_failure_retries_then_blocks(self):
         job_id = self.store.enqueue("obj", "fake")
         self.start_job(job_id)
         with mock.patch.dict(os.environ, {"MIDE_RUNTIME_FAKE_EXIT": "3"}):
             self.assertEqual(executor.job_run(self.store, self.policy, job_id), 1)
         job = self.store.get_job(job_id)
-        self.assertEqual(job["state"], "failed")
+        self.assertEqual(job["state"], "queued")
+        self.assertEqual(job["attempt"], 2)
         self.assertEqual(job["exit_code"], 3)
+
+        self.start_job(job_id)
+        with mock.patch.dict(os.environ, {"MIDE_RUNTIME_FAKE_EXIT": "3"}):
+            self.assertEqual(executor.job_run(self.store, self.policy, job_id), 1)
+        job = self.store.get_job(job_id)
+        self.assertEqual(job["state"], "blocked")
+        self.assertEqual(job["attempt"], 2)
+
+    def test_launch_failure_retries_then_blocks(self):
+        job_id = self.store.enqueue("obj", "fake")
+        self.system.run_unit(unit_name(job_id), ["/bin/true"], self.tmp, {}, {})
+        tick.run_tick(self.store, self.policy, self.system)
+        job = self.store.get_job(job_id)
+        self.assertEqual(job["state"], "queued")
+        self.assertEqual(job["attempt"], 2)
+        tick.run_tick(self.store, self.policy, self.system)
+        self.assertEqual(self.store.get_job(job_id)["state"], "blocked")
 
     def test_job_run_refuses_wrong_state(self):
         job_id = self.store.enqueue("obj", "fake")
