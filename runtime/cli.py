@@ -15,6 +15,7 @@ from . import config
 from . import digest
 from . import executor
 from . import jobs as jobkinds
+from . import observers
 from . import policy as policymod
 from . import tick
 from .store import InvalidTransition, Store, utc_day
@@ -107,6 +108,7 @@ def _status(store, policy):
         "last_tick_age_seconds": (nowts - int(last["ts"])) if last else None,
         "jobs": counts,
         "today": store.ledger_total(day),
+        "opportunities": store.count_open_opportunities(),
         "objectives": objectives,
         "store": config.db_path(),
         "policy": config.policy_path(),
@@ -126,6 +128,7 @@ def cmd_status(args):
     print("mode: %s" % data["mode"])
     print("last tick: %s (%s)" % (_fmt(data["last_tick"]), "age %ss" % data["last_tick_age_seconds"] if data["last_tick_age_seconds"] is not None else "never"))
     print("today (UTC %s): %d jobs, %d tokens" % (data["day"], data["today"]["jobs"], data["today"]["tokens"]))
+    print("open opportunities: %d" % data["opportunities"])
     for state, count in sorted(data["jobs"].items()):
         print("  %-10s %d" % (state, count))
     for obj in data["objectives"]:
@@ -346,6 +349,35 @@ def _write_managed(path, content):
         handle.write(content)
 
 
+def cmd_observe(args):
+    store = _open()
+    try:
+        policy = _policy()
+        result = observers.observe(store, policy, int(time.time()), force=args.force)
+    finally:
+        store.close()
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_dismiss(args):
+    store = _open()
+    try:
+        if args.id is not None:
+            changed = store.dismiss_opportunity(args.id)
+        elif args.repo or args.kind:
+            changed = store.dismiss_matching(args.repo, args.kind)
+        else:
+            changed = 0
+    finally:
+        store.close()
+    if not changed:
+        print("no matching open opportunity", file=sys.stderr)
+        return 1
+    print("dismissed %d opportunity(ies)" % changed)
+    return 0
+
+
 def cmd_install(args):
     _policy()
     check = _open()
@@ -461,6 +493,16 @@ def build_parser():
     p = sub.add_parser("report", help="write and print the digest")
     p.add_argument("--date")
     p.set_defaults(func=cmd_report)
+
+    p = sub.add_parser("observe", help="run observers now")
+    p.add_argument("--force", action="store_true")
+    p.set_defaults(func=cmd_observe)
+
+    p = sub.add_parser("dismiss", help="dismiss an open opportunity")
+    p.add_argument("id", type=int, nargs="?")
+    p.add_argument("--repo")
+    p.add_argument("--kind")
+    p.set_defaults(func=cmd_dismiss)
 
     p = sub.add_parser("install", help="install and start the systemd user timer")
     p.set_defaults(func=cmd_install)

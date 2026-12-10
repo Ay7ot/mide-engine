@@ -15,7 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from runtime import cli, config, digest, executor, jobs, policy, tick  # noqa: E402
+from runtime import cli, config, digest, executor, jobs, observers, policy, tick  # noqa: E402
 from runtime import store as storemod  # noqa: E402
 from runtime.store import InvalidTransition  # noqa: E402
 from runtime.systemd import FakeSystem, unit_name  # noqa: E402
@@ -412,6 +412,129 @@ class RuntimeTest(unittest.TestCase):
         job = self.store.get_job(job_id)
         self.assertEqual(job["state"], "queued")
         self.assertEqual(job["error_class"], "bad_artifact_dir")
+
+    def test_schema_migrates_v1_to_v2(self):
+        path = os.path.join(self.tmp, "migrate.db")
+        first = storemod.Store(path)
+        first.init()
+        first.conn.execute("DROP TABLE opportunities")
+        first.conn.execute("DROP TABLE observer_state")
+        first.conn.execute("UPDATE meta SET value='1' WHERE key='schema_version'")
+        first.close()
+        second = storemod.Store(path)
+        second.init()
+        version = second.conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()[0]
+        self.assertEqual(version, "2")
+        tables = {
+            row[0]
+            for row in second.conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        self.assertIn("opportunities", tables)
+        self.assertIn("observer_state", tables)
+        second.close()
+
+    def test_newer_schema_is_refused(self):
+        self.store.conn.execute("UPDATE meta SET value='99' WHERE key='schema_version'")
+        with self.assertRaises(RuntimeError):
+            storemod.Store(config.db_path()).init()
+
+    def test_opportunity_dedupe(self):
+        first = self.store.upsert_opportunity("obj", "/repo", "ci-red", "fp-1", "one", "", 10.0)
+        second = self.store.upsert_opportunity("obj", "/repo", "ci-red", "fp-1", "two", "", 12.0)
+        self.assertEqual(first, second)
+        rows = self.store.list_opportunities()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["title"], "two")
+        self.assertEqual(rows[0]["score"], 12.0)
+
+    def test_dismissed_opportunity_stays_dismissed(self):
+        opp_id = self.store.upsert_opportunity("obj", "/repo", "ci-red", "fp-2", "one", "", 10.0)
+        self.assertEqual(self.store.dismiss_opportunity(opp_id), 1)
+        self.store.upsert_opportunity("obj", "/repo", "ci-red", "fp-2", "one", "", 10.0)
+        self.assertEqual(self.store.list_opportunities(states=("open", "dismissed", "resolved"))[0]["state"], "dismissed")
+
+    def test_resolved_opportunity_reopens(self):
+        opp_id = self.store.upsert_opportunity("obj", "/repo", "ci-red", "fp-3", "one", "", 10.0)
+        self.store.conn.execute("UPDATE opportunities SET state='resolved' WHERE id=?", (opp_id,))
+        self.store.upsert_opportunity("obj", "/repo", "ci-red", "fp-3", "one", "", 10.0)
+        self.assertEqual(self.store.list_opportunities()[0]["state"], "open")
+
+    def test_bulk_dismiss(self):
+        for number in (1, 2):
+            self.store.upsert_opportunity(
+                "obj", "/repo/x", "pr-conflict", "bulk-%d" % number, "t", "", 8.1
+            )
+        self.assertEqual(self.store.dismiss_matching("/repo/x", "pr-conflict"), 2)
+        self.assertEqual(self.store.count_open_opportunities(), 0)
+
+    def test_stale_opportunity_resolves(self):
+        opp_id = self.store.upsert_opportunity("obj", "/repo", "ci-red", "fp-4", "one", "", 10.0)
+        self.store.conn.execute("UPDATE opportunities SET last_seen=? WHERE id=?", (storemod.now() - 100000, opp_id))
+        self.assertEqual(self.store.resolve_stale("/repo", ("ci-red",), set(), storemod.now()), 1)
+        self.assertEqual(self.store.list_opportunities(states=("open", "dismissed", "resolved"))[0]["state"], "resolved")
+
+    def test_observer_interval(self):
+        self.assertTrue(self.store.observer_due("git:/repo", 120, 1000))
+        self.store.mark_observed("git:/repo", 1000)
+        self.assertFalse(self.store.observer_due("git:/repo", 120, 1100))
+        self.assertTrue(self.store.observer_due("git:/repo", 120, 1121))
+
+    def test_git_observer_reports_dirty_tree(self):
+        repo = self.make_repo("dirty-repo")
+        self.assertEqual(observers.observe_git(repo), [])
+        with open(os.path.join(repo, "new.txt"), "w", encoding="utf-8") as handle:
+            handle.write("x\n")
+        kinds = {finding["kind"] for finding in observers.observe_git(repo)}
+        self.assertIn("dirty-tree", kinds)
+
+    def test_github_observer_parses_findings(self):
+        repo = self.make_repo("gh-repo")
+        fake = os.path.join(self.tmp, "gh")
+        with open(fake, "w", encoding="utf-8") as handle:
+            handle.write(
+                "#!/bin/sh\n"
+                'case "$1 $2" in\n'
+                '  "repo view") echo \'{"nameWithOwner":"o/r","defaultBranchRef":{"name":"main"}}\' ;;\n'
+                '  "run list") echo \'[{"conclusion":"failure","headSha":"abc123","createdAt":"2026-12-10T00:00:00Z","url":"https://x"}]\' ;;\n'
+                '  "pr list") echo \'[{"number":7,"title":"t","isDraft":false,"reviewDecision":"REVIEW_REQUIRED","mergeable":"CONFLICTING","createdAt":"2026-12-01T00:00:00Z","url":"https://y"}]\' ;;\n'
+                "  *) echo '{}' ;;\n"
+                "esac\n"
+            )
+        os.chmod(fake, 0o755)
+        kinds = {finding["kind"] for finding in observers.observe_github(repo, gh_bin=fake)}
+        self.assertEqual(kinds, {"ci-red", "pr-conflict", "pr-waiting"})
+
+    def test_observer_error_is_recorded(self):
+        repo = self.make_repo("gh-error")
+        fake = os.path.join(self.tmp, "gh-fail")
+        with open(fake, "w", encoding="utf-8") as handle:
+            handle.write("#!/bin/sh\nexit 1\n")
+        os.chmod(fake, 0o755)
+        self.policy = self.make_policy(objectives=[objective(repos=[repo])])
+        result = observers.observe(self.store, self.policy, storemod.now(), force=True, gh_bin=fake)
+        self.assertTrue(result["errors"])
+        self.assertGreaterEqual(self.store.count_events("observer.error", 0), 1)
+
+    def test_pause_race_launch_refuses(self):
+        job_id = self.store.enqueue("obj", "fake")
+        with open(config.pause_flag(), "w", encoding="utf-8") as handle:
+            handle.write("paused\n")
+        self.assertFalse(executor.launch(self.store, self.policy, self.system, self.store.get_job(job_id)))
+        self.assertEqual(self.store.get_job(job_id)["state"], "queued")
+
+    def test_digest_lists_opportunities(self):
+        self.store.upsert_opportunity("obj", "/repo/x", "ci-red", "fp-5", "CI failing on main", "", 14.4)
+        text = digest.render(self.store)
+        self.assertIn("Needs attention", text)
+        self.assertIn("CI failing on main", text)
+
+    def test_digest_groups_opportunities(self):
+        for number in (1, 2):
+            self.store.upsert_opportunity(
+                "obj", "/repo/x", "pr-conflict", "fp-c%d" % number, "PR #%d has conflicts" % number, "", 8.1
+            )
+        text = digest.render(self.store)
+        self.assertIn("2 conflicting PRs", text)
 
     def test_pause_blocks_new_work(self):
         with open(config.pause_flag(), "w", encoding="utf-8") as handle:

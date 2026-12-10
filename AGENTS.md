@@ -23,7 +23,7 @@ a separate data directory (`$MIDE_DATA`, default `~/Mide/data`).
 | `scripts/mide_sync.py` | `mide sync` / `mide health` entry point that runs the adapters |
 | `mcp/mide-memory/server.py` | Stdlib-only MCP server over stdio |
 | `scripts/mide` | Bootstrap / health / sync / worktree / repo-protect / runtime CLI |
-| `runtime/` | Autonomous runtime: store, policy, tick, executor, job kinds, digest |
+| `runtime/` | Autonomous runtime: store, policy, tick, observers, executor, job kinds, digest |
 | `scripts/mide_runtime.py` | `mide runtime` entry point (stdlib Python) |
 | `adapters/claude/hooks/mide_guard.py` | PreToolUse guard enforcing agent bash/edit allowlists in Claude Code |
 | `tests/fixtures/opencode-v1/` | Frozen pre-migration OpenCode files; golden reference for the OpenCode adapter |

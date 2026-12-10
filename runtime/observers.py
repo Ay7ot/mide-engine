@@ -1,0 +1,249 @@
+"""Observers: turn repository and GitHub state into opportunities.
+
+Deterministic rules only, no model call. An observer failure is an event, never
+a tick failure. GitHub is polled through the `gh` CLI at a slower interval than
+git because it is a network call with a rate limit.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import subprocess
+from datetime import datetime, timezone
+
+GIT_INTERVAL = 120
+GITHUB_INTERVAL = 900
+RESOLVE_TTL = 21600
+GIT_KINDS = ("dirty-tree", "behind-remote", "detached-head")
+GITHUB_KINDS = ("ci-red", "pr-waiting", "pr-conflict")
+
+
+def _run(cmd, cwd=None, timeout=20):
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=cwd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=timeout,
+        )
+        return proc.returncode, proc.stdout.strip(), proc.stderr.strip()
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return 127, "", str(exc)
+
+
+def _repo_name(repo):
+    return os.path.basename(repo.rstrip("/")) or repo
+
+
+def score(finding):
+    return (
+        float(finding["impact"])
+        * float(finding["urgency"])
+        * float(finding["confidence"])
+        / max(float(finding["cost"]), 1.0)
+    )
+
+
+def _age_hours(iso):
+    if not iso:
+        return 0.0
+    try:
+        then = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+    except ValueError:
+        return 0.0
+    return (datetime.now(timezone.utc) - then).total_seconds() / 3600.0
+
+
+def observe_git(repo):
+    findings = []
+    name = _repo_name(repo)
+    code, out, _ = _run(["git", "-C", repo, "status", "--porcelain"])
+    if code == 0 and out:
+        digest = hashlib.sha1(out.encode("utf-8")).hexdigest()[:12]
+        findings.append(
+            {
+                "kind": "dirty-tree",
+                "fingerprint": "dirty:%s:%s" % (repo, digest),
+                "title": "Uncommitted changes in %s" % name,
+                "detail": out[:2000],
+                "impact": 1,
+                "urgency": 1,
+                "confidence": 1.0,
+                "cost": 1,
+            }
+        )
+    code, out, _ = _run(["git", "-C", repo, "rev-list", "--count", "HEAD..@{u}"])
+    if code == 0 and out.isdigit() and int(out) > 0:
+        code_b, branch, _ = _run(["git", "-C", repo, "rev-parse", "--abbrev-ref", "HEAD"])
+        branch = branch if code_b == 0 else "HEAD"
+        findings.append(
+            {
+                "kind": "behind-remote",
+                "fingerprint": "behind:%s:%s" % (repo, branch),
+                "title": "%s is %s commit(s) behind upstream" % (name, out),
+                "detail": "branch %s" % branch,
+                "impact": 2,
+                "urgency": 2,
+                "confidence": 1.0,
+                "cost": 1,
+            }
+        )
+    code, out, _ = _run(["git", "-C", repo, "rev-parse", "--abbrev-ref", "HEAD"])
+    if code == 0 and out == "HEAD":
+        findings.append(
+            {
+                "kind": "detached-head",
+                "fingerprint": "detached:%s" % repo,
+                "title": "%s is on a detached HEAD" % name,
+                "detail": "",
+                "impact": 1,
+                "urgency": 1,
+                "confidence": 1.0,
+                "cost": 1,
+            }
+        )
+    return findings
+
+
+def observe_github(repo, gh_bin="gh"):
+    findings = []
+    name = _repo_name(repo)
+    code, out, err = _run([gh_bin, "repo", "view", "--json", "nameWithOwner,defaultBranchRef"], cwd=repo)
+    if code != 0:
+        raise RuntimeError("gh repo view failed: %s" % (err or out or "unknown"))
+    info = json.loads(out)
+    default = (info.get("defaultBranchRef") or {}).get("name") or "main"
+
+    code, out, err = _run(
+        [gh_bin, "run", "list", "--branch", default, "--limit", "1", "--json", "conclusion,headSha,createdAt,url"],
+        cwd=repo,
+    )
+    if code == 0 and out:
+        runs = json.loads(out)
+        if runs and runs[0].get("conclusion") == "failure":
+            sha = runs[0].get("headSha") or "unknown"
+            findings.append(
+                {
+                    "kind": "ci-red",
+                    "fingerprint": "ci-red:%s:%s" % (repo, sha),
+                    "title": "CI failing on %s (%s)" % (default, name),
+                    "detail": runs[0].get("url") or "",
+                    "impact": 4,
+                    "urgency": 4,
+                    "confidence": 0.9,
+                    "cost": 1,
+                    "age_seconds": int(_age_hours(runs[0].get("createdAt")) * 3600),
+                }
+            )
+
+    code, out, err = _run(
+        [
+            gh_bin,
+            "pr",
+            "list",
+            "--state",
+            "open",
+            "--limit",
+            "30",
+            "--json",
+            "number,title,isDraft,reviewDecision,mergeable,createdAt,url",
+        ],
+        cwd=repo,
+    )
+    if code == 0 and out:
+        for pr in json.loads(out):
+            number = pr.get("number")
+            if pr.get("mergeable") == "CONFLICTING":
+                findings.append(
+                    {
+                        "kind": "pr-conflict",
+                        "fingerprint": "pr-conflict:%s:%s" % (repo, number),
+                        "title": "PR #%s has conflicts (%s)" % (number, name),
+                        "detail": pr.get("title") or "",
+                        "impact": 3,
+                        "urgency": 3,
+                        "confidence": 0.9,
+                        "cost": 1,
+                        "age_seconds": int(_age_hours(pr.get("createdAt")) * 3600),
+                    }
+                )
+            waiting = not pr.get("isDraft") and pr.get("reviewDecision") in ("", None, "REVIEW_REQUIRED")
+            if waiting and _age_hours(pr.get("createdAt")) >= 24:
+                findings.append(
+                    {
+                        "kind": "pr-waiting",
+                        "fingerprint": "pr-waiting:%s:%s" % (repo, number),
+                        "title": "PR #%s waiting for review (%s)" % (number, name),
+                        "detail": pr.get("title") or "",
+                        "impact": 2,
+                        "urgency": 2,
+                        "confidence": 0.9,
+                        "cost": 1,
+                        "age_seconds": int(_age_hours(pr.get("createdAt")) * 3600),
+                    }
+                )
+    return findings
+
+
+def _repos_for(objective):
+    repos = list(objective.get("repos") or [])
+    for entry in objective.get("schedule") or []:
+        repo = entry.get("repo")
+        if repo and repo not in repos:
+            repos.append(repo)
+    return repos
+
+
+def _record(store, objective, repo, findings, kinds, ts, result):
+    seen = set()
+    for finding in findings:
+        store.upsert_opportunity(
+            objective,
+            repo,
+            finding["kind"],
+            finding["fingerprint"],
+            finding["title"],
+            finding["detail"],
+            score(finding),
+            age_seconds=finding.get("age_seconds", 0),
+        )
+        seen.add(finding["fingerprint"])
+    result["opportunities"] += len(findings)
+    result["resolved"] += store.resolve_stale(repo, kinds, seen, ts, RESOLVE_TTL)
+
+
+def observe(store, policy, ts, force=False, gh_bin=None):
+    gh_bin = gh_bin or os.environ.get("MIDE_GH_BIN") or "gh"
+    result = {"git": 0, "github": 0, "opportunities": 0, "resolved": 0, "errors": []}
+    for objective in policy["objectives"]:
+        if objective["status"] != "active":
+            continue
+        for repo in _repos_for(objective):
+            git_source = "git:%s" % repo
+            if force or store.observer_due(git_source, GIT_INTERVAL, ts):
+                try:
+                    findings = observe_git(repo)
+                except Exception as exc:
+                    findings = []
+                    result["errors"].append({"source": git_source, "error": str(exc)})
+                    store.event("observer.error", "git", {"repo": repo, "error": str(exc)})
+                store.mark_observed(git_source, ts)
+                _record(store, objective["name"], repo, findings, GIT_KINDS, ts, result)
+                result["git"] += 1
+
+            github_source = "github:%s" % repo
+            if force or store.observer_due(github_source, GITHUB_INTERVAL, ts):
+                try:
+                    findings = observe_github(repo, gh_bin=gh_bin)
+                except Exception as exc:
+                    result["errors"].append({"source": github_source, "error": str(exc)})
+                    store.event("observer.error", "github", {"repo": repo, "error": str(exc)})
+                    store.mark_observed(github_source, ts)
+                    continue
+                store.mark_observed(github_source, ts)
+                _record(store, objective["name"], repo, findings, GITHUB_KINDS, ts, result)
+                result["github"] += 1
+    return result
