@@ -562,12 +562,15 @@ class RuntimeTest(unittest.TestCase):
     def test_github_observer_does_not_echo_credentials(self):
         repo = self.make_repo("token-repo")
         subprocess.run(
-            ["git", "-C", repo, "remote", "set-url", "origin", "https://ghp_secret@github.com/o/r.git"],
+            ["git", "-C", repo, "remote", "set-url", "origin", "https://ghp_secret@gitlab.com/o/r.git"],
             check=True,
         )
         with self.assertRaises(RuntimeError) as caught:
             observers.observe_github(repo, gh_bin="false")
         self.assertNotIn("ghp_secret", str(caught.exception))
+        self.policy = self.make_policy(objectives=[objective(repos=[repo])])
+        observers.observe(self.store, self.policy, storemod.now(), force=True, gh_bin="false")
+        self.assertNotIn("ghp_secret", json.dumps(self.store.list_events()))
 
     def test_failed_observer_does_not_resolve(self):
         repo = self.make_repo("blind-repo")

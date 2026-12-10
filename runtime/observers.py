@@ -72,9 +72,11 @@ def _age_hours(iso):
         return 0.0
     try:
         then = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+        if then.tzinfo is None:
+            then = then.replace(tzinfo=timezone.utc)
+        return (datetime.now(timezone.utc) - then).total_seconds() / 3600.0
     except (ValueError, TypeError):
         return 0.0
-    return (datetime.now(timezone.utc) - then).total_seconds() / 3600.0
 
 
 def observe_git(repo, deadline=None):
@@ -292,14 +294,14 @@ def observe(store, policy, ts, force=False, gh_bin=None, budget_seconds=90):
                     result["errors"].append({"source": git_source, "error": str(exc)})
                     store.event("observer.error", "git", {"repo": repo, "error": str(exc)})
                     store.mark_observed(git_source, ts)
-                    continue
-                store.mark_observed(git_source, ts)
-                try:
-                    _record(store, objective["name"], repo, findings, GIT_KINDS, ts, result)
-                except Exception as exc:
-                    result["errors"].append({"source": "store:%s" % repo, "error": str(exc)})
-                    store.event("observer.error", "store", {"repo": repo, "error": str(exc)})
-                result["git"] += 1
+                else:
+                    store.mark_observed(git_source, ts)
+                    try:
+                        _record(store, objective["name"], repo, findings, GIT_KINDS, ts, result)
+                    except Exception as exc:
+                        result["errors"].append({"source": "store:%s" % repo, "error": str(exc)})
+                        store.event("observer.error", "store", {"repo": repo, "error": str(exc)})
+                    result["git"] += 1
 
             github_source = "github:%s" % repo
             if force or store.observer_due(github_source, GITHUB_INTERVAL, ts):
@@ -314,6 +316,7 @@ def observe(store, policy, ts, force=False, gh_bin=None, budget_seconds=90):
                 if truncated:
                     store.event("observer.truncated", "github", {"repo": repo, "limit": PR_LIMIT})
                 try:
+                    # A truncated page cannot prove absence, so resolve nothing.
                     _record(
                         store,
                         objective["name"],

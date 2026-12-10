@@ -352,7 +352,7 @@ def _write_managed(path, content):
 def cmd_observe(args):
     store = _open()
     holder = "observe-%s" % os.getpid()
-    acquired = _acquire_wait(store, holder, 60, timeout=5.0)
+    acquired = _acquire_wait(store, holder, 180, timeout=5.0)
     if not acquired:
         store.close()
         print("a tick is running; try again", file=sys.stderr)
