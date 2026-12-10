@@ -759,6 +759,8 @@ class RuntimeTest(unittest.TestCase):
         text = brief.render_brief(self.store, self.policy)
         self.assertIn("first Second: injected", text)
         self.assertNotIn("\nSecond", text)
+        self.assertNotIn("\u2028", brief._one_line("a\u2028b"))
+        self.assertNotIn("\u00ad", brief._one_line("a\u00adb"))
 
     def test_paused_tick_writes_brief(self):
         with open(config.pause_flag(), "w", encoding="utf-8") as handle:

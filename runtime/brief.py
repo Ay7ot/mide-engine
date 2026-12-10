@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import tempfile
 import time
+import unicodedata
 
 from . import config
 from .digest import KIND_LABELS
@@ -27,9 +28,14 @@ def _one_line(value):
     text = str(value or "")
     kept = []
     for char in text:
+        code = ord(char)
         if char in "\n\t":
             kept.append(" ")
-        elif ord(char) >= 32:
+        elif code < 32 or 0x7F <= code <= 0x9F or code in (0x2028, 0x2029):
+            continue
+        elif unicodedata.category(char) == "Cf":
+            continue
+        else:
             kept.append(char)
     return "".join(kept).strip()
 
