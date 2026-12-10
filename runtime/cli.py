@@ -355,14 +355,17 @@ def cmd_brief(args):
     try:
         policy = _policy()
         text = brief.render_brief(store, policy)
-        brief.write_brief(store, policy)
         data = brief.brief_data(store, policy)
+        if args.json:
+            print(json.dumps(data, indent=2, sort_keys=True))
+        else:
+            print(text, end="")
+        try:
+            brief.write_brief(store, policy)
+        except OSError as exc:
+            print("warning: could not write the brief: %s" % exc, file=sys.stderr)
     finally:
         store.close()
-    if args.json:
-        print(json.dumps(data, indent=2, sort_keys=True))
-    else:
-        print(text, end="")
     return 0
 
 

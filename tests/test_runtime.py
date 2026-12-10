@@ -746,6 +746,38 @@ class RuntimeTest(unittest.TestCase):
         self.assertEqual(cli.main(["brief"]), 0)
         self.assertEqual(cli.main(["brief", "--json"]), 0)
 
+    def test_brief_next_due_when_never_run(self):
+        self.policy = self.make_policy(
+            objectives=[objective(schedule=[{"kind": "fake", "every_minutes": 90}])]
+        )
+        self.assertIn("due now", brief.render_brief(self.store, self.policy))
+
+    def test_brief_sanitizes_title(self):
+        self.store.upsert_opportunity(
+            "obj", "/repo/x", "pr-conflict", "nl-1", "first\nSecond: injected", "", 8.1
+        )
+        text = brief.render_brief(self.store, self.policy)
+        self.assertIn("first Second: injected", text)
+        self.assertNotIn("\nSecond", text)
+
+    def test_paused_tick_writes_brief(self):
+        with open(config.pause_flag(), "w", encoding="utf-8") as handle:
+            handle.write("paused\n")
+        tick.run_tick(self.store, self.policy, self.system)
+        path = os.path.join(config.reports_dir(), "latest-brief.md")
+        self.assertTrue(os.path.isfile(path))
+        with open(path, encoding="utf-8") as handle:
+            self.assertIn("paused", handle.read())
+
+    def test_opportunity_groups_limit(self):
+        for index, kind in enumerate(("ci-red", "pr-conflict", "pr-waiting", "dirty-tree")):
+            self.store.upsert_opportunity(
+                "obj", "/repo/%d" % index, kind, "group-%d" % index, "t", "", 1.0 + index
+            )
+        groups = self.store.opportunity_groups(3)
+        self.assertEqual(len(groups), 3)
+        self.assertGreaterEqual(groups[0]["score"], groups[1]["score"])
+
     def test_pause_blocks_new_work(self):
         with open(config.pause_flag(), "w", encoding="utf-8") as handle:
             handle.write("paused\n")

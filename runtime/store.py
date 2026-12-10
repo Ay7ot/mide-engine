@@ -445,6 +445,16 @@ class Store:
         )
         return [_dict(r) for r in rows]
 
+    def opportunity_groups(self, limit=3):
+        rows = self.conn.execute(
+            "SELECT repo, kind, COUNT(*) AS count, MAX(score) AS score, "
+            "MIN(first_seen) AS first_seen, MAX(title) AS title "
+            "FROM opportunities WHERE state='open' GROUP BY repo, kind "
+            "ORDER BY score DESC, repo ASC LIMIT ?",
+            (int(limit),),
+        )
+        return [_dict(r) for r in rows]
+
     def count_open_opportunities(self):
         row = self.conn.execute(
             "SELECT COUNT(*) AS n FROM opportunities WHERE state='open'"

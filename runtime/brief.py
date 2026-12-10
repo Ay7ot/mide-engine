@@ -6,6 +6,7 @@ under about ten lines, and leave the detail to `mide runtime report`.
 from __future__ import annotations
 
 import os
+import tempfile
 import time
 
 from . import config
@@ -22,6 +23,17 @@ def _age(ts, now_ts):
     return "%dh" % hours if hours < 48 else "%dd" % (hours // 24)
 
 
+def _one_line(value):
+    text = str(value or "")
+    kept = []
+    for char in text:
+        if char in "\n\t":
+            kept.append(" ")
+        elif ord(char) >= 32:
+            kept.append(char)
+    return "".join(kept).strip()
+
+
 def _next_due(store, policy, clock):
     best = None
     for objective in policy["objectives"]:
@@ -29,7 +41,8 @@ def _next_due(store, policy, clock):
             continue
         for entry in objective["schedule"]:
             last = store.last_job_at(objective["name"], entry["kind"])
-            due = (int(last) if last is not None else int(clock)) + entry["every_minutes"] * 60
+            # Never run means due now, matching schedule_due.
+            due = (int(last) + entry["every_minutes"] * 60) if last is not None else int(clock)
             delta = due - int(clock)
             if best is None or delta < best[0]:
                 best = (delta, objective["name"])
@@ -48,26 +61,7 @@ def brief_data(store, policy, ts=None):
     day = utc_day(clock)
     ledger = store.ledger_total(day)
     errors = store.count_events("observer.error", clock - 86400)
-    opportunities = store.list_opportunities(limit=200)
-
-    groups = {}
-    for opp in opportunities:
-        key = (opp["repo"], opp["kind"])
-        group = groups.get(key)
-        if group is None:
-            groups[key] = {
-                "repo": opp["repo"],
-                "kind": opp["kind"],
-                "count": 1,
-                "score": opp["score"],
-                "first_seen": opp["first_seen"],
-                "title": opp["title"],
-            }
-        else:
-            group["count"] += 1
-            group["score"] = max(group["score"], opp["score"])
-            group["first_seen"] = min(group["first_seen"], opp["first_seen"])
-    top = sorted(groups.values(), key=lambda item: (-item["score"], item["repo"]))[:TOP_GROUPS]
+    top = store.opportunity_groups(TOP_GROUPS)
 
     return {
         "mode": mode,
@@ -89,11 +83,11 @@ def render_brief(store, policy, ts=None):
     if data["top"]:
         lines.append("Needs you:")
         for group in data["top"]:
-            name = os.path.basename(group["repo"].rstrip("/")) or group["repo"]
-            label = KIND_LABELS.get(group["kind"], group["kind"])
+            name = _one_line(os.path.basename(group["repo"].rstrip("/")) or group["repo"])
+            label = _one_line(KIND_LABELS.get(group["kind"], group["kind"]))
             older = _age(group["first_seen"], data["clock"])
             if group["count"] == 1:
-                lines.append("- %s: %s (%s)" % (name, group["title"], older))
+                lines.append("- %s: %s (%s)" % (name, _one_line(group["title"]), older))
             else:
                 lines.append("- %s: %d %s (oldest %s)" % (name, group["count"], label, older))
     else:
@@ -106,8 +100,15 @@ def render_brief(store, policy, ts=None):
 def write_brief(store, policy, ts=None):
     path = os.path.join(config.reports_dir(), "latest-brief.md")
     os.makedirs(config.reports_dir(), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as handle:
-        handle.write(render_brief(store, policy, ts))
-    os.replace(tmp, path)
+    fd, tmp = tempfile.mkstemp(prefix=".latest-brief-", suffix=".tmp", dir=config.reports_dir())
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(render_brief(store, policy, ts))
+        os.replace(tmp, path)
+    except OSError:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
     return path
