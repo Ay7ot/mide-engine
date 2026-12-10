@@ -223,6 +223,7 @@ def run_tick(store, policy, system, ts=None):
         result["scheduled"] = schedule_due(store, policy, ts)
         if not store.acquire_lock("tick", holder, ttl):
             result["skipped"] = "lock_lost"
+            _log({"ts": ts, **result})
             return result
         result["launched"] = admit(store, policy, system, ts)
         cleanup_workspaces(store)

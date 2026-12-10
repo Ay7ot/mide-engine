@@ -145,16 +145,19 @@ def connect(path, create=True):
     elif not os.path.exists(path):
         raise RuntimeError("runtime store not found: %s" % path)
     conn = sqlite3.connect(path, timeout=5.0, isolation_level=None)
-    try:
-        os.chmod(path, 0o600)
-    except OSError:
-        pass
     conn.row_factory = sqlite3.Row
     try:
         conn.execute("PRAGMA busy_timeout=5000")
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.execute("PRAGMA synchronous=FULL")
-        conn.execute("PRAGMA foreign_keys=ON")
+        if create:
+            try:
+                os.chmod(path, 0o600)
+            except OSError:
+                pass
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA synchronous=FULL")
+            conn.execute("PRAGMA foreign_keys=ON")
+        else:
+            conn.execute("PRAGMA query_only=ON")
     except sqlite3.DatabaseError as exc:
         conn.close()
         raise RuntimeError("store is unreadable: %s" % exc)

@@ -399,6 +399,20 @@ class RuntimeTest(unittest.TestCase):
         self.assertEqual(env["MIDE_RUNTIME_FAKE_EXIT"], "7")
         self.assertIn("MIDE_DATA", env)
 
+    def test_artifact_symlink_is_refused(self):
+        job_id = self.store.enqueue("obj", "fake")
+        self.start_job(job_id)
+        artifact_dir = os.path.join(config.artifacts_dir(), str(job_id))
+        os.makedirs(artifact_dir, exist_ok=True)
+        target = os.path.join(self.tmp, "target")
+        os.makedirs(target, exist_ok=True)
+        os.rmdir(artifact_dir)
+        os.symlink(target, artifact_dir)
+        self.assertEqual(executor.job_run(self.store, self.policy, job_id), 1)
+        job = self.store.get_job(job_id)
+        self.assertEqual(job["state"], "queued")
+        self.assertEqual(job["error_class"], "bad_artifact_dir")
+
     def test_pause_blocks_new_work(self):
         with open(config.pause_flag(), "w", encoding="utf-8") as handle:
             handle.write("paused\n")

@@ -107,7 +107,7 @@ def launch(store, policy, system, job):
     job_id = job["id"]
     unit = unit_name(job_id)
     worktree = job.get("worktree")
-    if job.get("repo") and (not worktree or not os.path.isdir(worktree)):
+    if job.get("repo") and (not worktree or not os.path.isdir(worktree) or not _inside_workspaces(worktree)):
         worktree = create_workspace(job)
         store.set_fields(job_id, worktree=worktree)
         job = store.get_job(job_id)
@@ -153,6 +153,7 @@ def job_run(store, policy, job_id):
             verdict="failed",
             summary="artifact directory is not a real directory",
         )
+        retry_or_block(store, store.get_job(job_id))
         return 1
     shutil.rmtree(artifact_dir, ignore_errors=True)
     os.makedirs(artifact_dir, exist_ok=True)
@@ -167,6 +168,7 @@ def job_run(store, policy, job_id):
             verdict="failed",
             summary="worktree is outside the workspace root",
         )
+        retry_or_block(store, store.get_job(job_id))
         return 1
     workdir = os.path.realpath(workdir) if workdir else config.runtime_home()
     ctx = {
