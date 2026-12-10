@@ -108,6 +108,19 @@ design and its tradeoffs.
    the semantic passes, including the system design pass for triggered changes.
 9. **State** → project state and knowledge updated via MCP.
 
+## Autonomous runtime
+
+M0 of the always-on runtime is a scheduler and a store, not a second
+orchestrator. `mide runtime` runs a systemd user timer every two minutes; the
+short-lived tick reconciles jobs, schedules work from standing objectives within
+fixed caps, and launches each job as its own transient systemd unit. The unit
+runs an agent inside a git worktree; the store records a verdict only when an
+artifact and a deterministic check exist. State is one SQLite database under
+`~/.mide/runtime`; policy is `data/runtime/policy.json`. Autonomy is L0 and L1
+until the container sandbox exists (L2). The runtime is opt-in: merging it does
+not start a timer. Design: `docs/design/autonomous-runtime.md`. Operations:
+`docs/runbooks/autonomous-runtime.md`.
+
 ## System design gate
 
 Any change that adds, removes or changes a runtime component, external or
