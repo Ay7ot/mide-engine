@@ -14,6 +14,7 @@ import uuid
 from . import VERSION
 from . import config
 from . import executor
+from . import observers
 from . import policy as policymod
 from .lifecycle import retry_or_block
 from .store import now, utc_day
@@ -196,7 +197,7 @@ def cleanup_workspaces(store):
 def run_tick(store, policy, system, ts=None):
     ts = ts or now()
     mode = mode_of(policy)
-    result = {"mode": mode, "launched": [], "abandoned": [], "scheduled": [], "skipped": None}
+    result = {"mode": mode, "launched": [], "abandoned": [], "scheduled": [], "skipped": None, "observed": {}}
     if mode != "run":
         store.heartbeat(mode, VERSION)
         _log({"ts": ts, **result})
@@ -219,6 +220,11 @@ def run_tick(store, policy, system, ts=None):
     store.heartbeat("run", VERSION)
     try:
         sync_objectives(store, policy)
+        try:
+            result["observed"] = observers.observe(store, policy, ts)
+        except Exception as exc:
+            store.event("observer.error", "tick", {"error": str(exc)})
+            result["observed"] = {"errors": [{"source": "tick", "error": str(exc)}]}
         result["abandoned"] = reconcile(store, policy, system, ts)
         result["scheduled"] = schedule_due(store, policy, ts)
         if not store.acquire_lock("tick", holder, ttl):

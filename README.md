@@ -362,6 +362,8 @@ mide repo-protect                     # apply .github/ruleset.json
 mide runtime init                     # create the runtime store and a default policy
 mide runtime status                   # mode, last tick, jobs, tokens
 mide runtime report                   # write and print the digest
+mide runtime observe                  # run git and GitHub observers now
+mide runtime dismiss <id>             # close an opportunity (or --repo/--kind)
 mide runtime pause | resume           # stop or allow scheduling
 mide runtime unblock <id>             # requeue a blocked job
 mide runtime install | uninstall      # systemd user timer (off until installed)
@@ -466,7 +468,7 @@ only if you have not set your own.
   adapters/              common.py (shared layer) + one folder per editor
   mcp/mide-memory/  the stdlib MCP server
   scripts/               mide (CLI), mide_sync.py (sync/health), mide_runtime.py (runtime entry)
-  runtime/               autonomous runtime: store, policy, tick, executor, jobs, digest
+  runtime/               autonomous runtime: store, policy, tick, observers, executor, jobs, digest
   templates/             seeds for a new data directory
   tests/                 hermetic tests run by CI (+ golden fixtures)
   evals/                 agent evals, baseline vs current (not CI; costs tokens)

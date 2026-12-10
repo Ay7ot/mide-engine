@@ -31,6 +31,23 @@ A tick older than 10 minutes while the timer is enabled is a problem, not
 silence. Check `systemctl --user list-timers mide-runtime.timer` and
 `journalctl --user -u mide-runtime.service -n 50`.
 
+## Opportunities
+
+Observers run during each tick: git every 2 minutes, GitHub every 15. They
+write to the opportunity backlog and the digest. Nothing is executed from an
+opportunity yet; this is the propose step.
+
+```sh
+mide runtime observe --force
+mide runtime dismiss <id>
+mide runtime dismiss --repo /home/agent/work/urgadget --kind pr-waiting
+```
+
+A dismissed opportunity stays dismissed until the condition changes (a new
+commit, PR or dirty hash). An open opportunity not seen for six hours is
+resolved. GitHub auth problems appear as "Observer errors in the last 24h" in
+the digest.
+
 ## Pause and resume
 
 ```sh

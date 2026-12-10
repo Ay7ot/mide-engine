@@ -112,6 +112,8 @@ def launch(store, policy, system, job):
         store.set_fields(job_id, worktree=worktree)
         job = store.get_job(job_id)
 
+    if os.path.exists(config.pause_flag()):
+        return False
     store.transition(job_id, ["queued"], "running", unit=unit, started_at=now(), heartbeat_at=now())
     argv = [sys.executable, config.entry_script(), "job-run", "--job", str(job_id)]
     try:

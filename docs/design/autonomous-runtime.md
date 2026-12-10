@@ -1,8 +1,8 @@
 # Mide Autonomous Runtime, Architecture v1
 
-Status: **approved 2026-12-10.** M0 is implemented on `feat/runtime-m0`
-(ADR `docs/decisions/2026-12-10-autonomous-runtime-m0.md`); M1 is not started.
-External component facts were sourced on 2026-12-10 and are recorded in section
+Status: **approved 2026-12-10.** M0 merged at `8826297`. M1 (observers and
+opportunities) is implemented on `feat/runtime-m1`, pending review. External
+component facts were sourced on 2026-12-10 and are recorded in section
 24; the only row still open is the free-tier model terms, which gates M1 rather
 than M0.
 

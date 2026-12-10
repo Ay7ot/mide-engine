@@ -1,11 +1,21 @@
 """The morning digest: one page the operator can read in under a minute."""
 from __future__ import annotations
 
+import os
 import time
 
 from .store import utc_day
 
 ORDER = ["succeeded", "running", "verifying", "queued", "blocked", "failed", "rejected"]
+
+KIND_LABELS = {
+    "ci-red": "CI failing",
+    "pr-conflict": "conflicting PRs",
+    "pr-waiting": "PRs waiting for review",
+    "dirty-tree": "uncommitted changes",
+    "behind-remote": "branch behind upstream",
+    "detached-head": "detached HEAD",
+}
 
 
 def _fmt(ts):
@@ -17,6 +27,13 @@ def _fmt(ts):
 def _clean(value):
     text = str(value or "")
     return "".join(char for char in text if char in "\n\t" or ord(char) >= 32)
+
+
+def _age(ts):
+    if not ts:
+        return "unknown"
+    hours = max(0, int((time.time() - int(ts)) / 3600))
+    return "%dh" % hours if hours < 48 else "%dd" % (hours // 24)
 
 
 def render(store, day=None):
@@ -39,6 +56,53 @@ def render(store, day=None):
     for state in ORDER:
         lines.append("| %s | %d |" % (state, counts.get(state, 0)))
     lines.append("")
+
+    opportunities = store.list_opportunities(limit=500)
+    if opportunities:
+        groups = {}
+        for opp in opportunities:
+            key = (opp["repo"], opp["kind"])
+            group = groups.get(key)
+            if group is None:
+                groups[key] = {
+                    "repo": opp["repo"],
+                    "kind": opp["kind"],
+                    "count": 1,
+                    "score": opp["score"],
+                    "title": opp["title"],
+                    "first_seen": opp["first_seen"],
+                }
+            else:
+                group["count"] += 1
+                group["score"] = max(group["score"], opp["score"])
+                group["first_seen"] = min(group["first_seen"], opp["first_seen"])
+        lines.append("## Needs attention")
+        lines.append("")
+        lines.append(
+            "%d open opportunities across %d groups." % (len(opportunities), len(groups))
+        )
+        lines.append("")
+        for group in sorted(groups.values(), key=lambda item: (-item["score"], item["repo"]))[:10]:
+            name = _clean(os.path.basename(group["repo"]))
+            label = KIND_LABELS.get(group["kind"], group["kind"])
+            if group["count"] == 1:
+                lines.append(
+                    "- [%.1f] %s: %s (%s)"
+                    % (group["score"], name, _clean(group["title"]), _age(group["first_seen"]))
+                )
+            else:
+                lines.append(
+                    "- [%.1f] %s: %d %s (oldest %s)"
+                    % (group["score"], name, group["count"], label, _age(group["first_seen"]))
+                )
+        lines.append("")
+        lines.append("Dismiss with `mide runtime dismiss <id>` or `--repo/--kind`.")
+        lines.append("")
+
+    errors = store.count_events("observer.error", time.time() - 86400)
+    if errors:
+        lines.append("Observer errors in the last 24h: %d" % errors)
+        lines.append("")
 
     if blocked:
         lines.append("## Needs a decision")

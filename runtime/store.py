@@ -11,7 +11,7 @@ import os
 import sqlite3
 import time
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -93,6 +93,25 @@ CREATE TABLE IF NOT EXISTS lessons (
   text TEXT NOT NULL,
   evidence TEXT,
   promoted_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS opportunities (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  objective TEXT NOT NULL,
+  repo TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  fingerprint TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  score REAL NOT NULL DEFAULT 0,
+  state TEXT NOT NULL DEFAULT 'open',
+  first_seen INTEGER NOT NULL,
+  last_seen INTEGER NOT NULL,
+  cooldown_until INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS opportunities_state ON opportunities(state, score);
+CREATE TABLE IF NOT EXISTS observer_state (
+  source TEXT PRIMARY KEY,
+  last_run INTEGER NOT NULL
 );
 """
 
@@ -188,11 +207,18 @@ class Store:
                 "INSERT INTO meta(key, value) VALUES('schema_version', ?)",
                 (str(SCHEMA_VERSION),),
             )
-        elif int(row["value"]) != SCHEMA_VERSION:
-            raise RuntimeError(
-                "store schema version %s, expected %s; refusing to run"
-                % (row["value"], SCHEMA_VERSION)
-            )
+        else:
+            current = int(row["value"])
+            if current > SCHEMA_VERSION:
+                raise RuntimeError(
+                    "store schema version %s is newer than %s; refusing to run"
+                    % (row["value"], SCHEMA_VERSION)
+                )
+            if current < SCHEMA_VERSION:
+                self.conn.execute(
+                    "UPDATE meta SET value=? WHERE key='schema_version'",
+                    (str(SCHEMA_VERSION),),
+                )
         if not self.integrity_ok():
             raise RuntimeError("store integrity check failed: %s" % self.path)
         return self
@@ -367,6 +393,106 @@ class Store:
 
     def list_events(self, limit=50):
         return [_dict(r) for r in self.conn.execute("SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,))]
+
+    def count_events(self, kind, since):
+        row = self.conn.execute(
+            "SELECT COUNT(*) AS n FROM events WHERE kind=? AND ts>=?", (kind, int(since))
+        ).fetchone()
+        return int(row["n"])
+
+    # -- opportunities --------------------------------------------------
+    def upsert_opportunity(self, objective, repo, kind, fingerprint, title, detail, score, cooldown=21600, age_seconds=0):
+        ts = now()
+        first_seen = ts - int(age_seconds)
+        row = self.conn.execute(
+            "SELECT id, state, first_seen FROM opportunities WHERE fingerprint=?", (fingerprint,)
+        ).fetchone()
+        if row is None:
+            cur = self.conn.execute(
+                "INSERT INTO opportunities(objective, repo, kind, fingerprint, title, detail, score, state, first_seen, last_seen, cooldown_until) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (objective, repo, kind, fingerprint, title, detail, score, "open", first_seen, ts, ts + int(cooldown)),
+            )
+            return cur.lastrowid
+        state = "open" if row["state"] == "resolved" else row["state"]
+        first_seen = min(int(row["first_seen"]), first_seen)
+        self.conn.execute(
+            "UPDATE opportunities SET last_seen=?, first_seen=?, title=?, detail=?, score=?, state=? WHERE id=?",
+            (ts, first_seen, title, detail, score, state, row["id"]),
+        )
+        return row["id"]
+
+    def list_opportunities(self, states=("open",), limit=50):
+        states = list(states)
+        if not states:
+            return []
+        placeholders = ",".join("?" * len(states))
+        rows = self.conn.execute(
+            "SELECT * FROM opportunities WHERE state IN (%s) ORDER BY score DESC, last_seen DESC LIMIT ?" % placeholders,
+            states + [limit],
+        )
+        return [_dict(r) for r in rows]
+
+    def count_open_opportunities(self):
+        row = self.conn.execute(
+            "SELECT COUNT(*) AS n FROM opportunities WHERE state='open'"
+        ).fetchone()
+        return int(row["n"])
+
+    def dismiss_opportunity(self, opportunity_id):
+        cur = self.conn.execute(
+            "UPDATE opportunities SET state='dismissed' WHERE id=? AND state='open'",
+            (opportunity_id,),
+        )
+        return cur.rowcount
+
+    def dismiss_matching(self, repo=None, kind=None):
+        if not repo and not kind:
+            return 0
+        clauses = ["state='open'"]
+        params = []
+        if repo:
+            clauses.append("repo=?")
+            params.append(repo)
+        if kind:
+            clauses.append("kind=?")
+            params.append(kind)
+        cur = self.conn.execute(
+            "UPDATE opportunities SET state='dismissed' WHERE " + " AND ".join(clauses),
+            params,
+        )
+        return cur.rowcount
+
+    def resolve_stale(self, repo, kinds, seen, ts, ttl=21600):
+        kinds = list(kinds)
+        if not kinds:
+            return 0
+        placeholders = ",".join("?" * len(kinds))
+        rows = self.conn.execute(
+            "SELECT id, fingerprint FROM opportunities "
+            "WHERE repo=? AND state='open' AND kind IN (%s) AND last_seen < ?" % placeholders,
+            [repo] + kinds + [int(ts) - int(ttl)],
+        ).fetchall()
+        resolved = 0
+        for row in rows:
+            if row["fingerprint"] in seen:
+                continue
+            self.conn.execute("UPDATE opportunities SET state='resolved' WHERE id=?", (row["id"],))
+            resolved += 1
+        return resolved
+
+    def observer_due(self, source, interval, ts):
+        row = self.conn.execute(
+            "SELECT last_run FROM observer_state WHERE source=?", (source,)
+        ).fetchone()
+        return row is None or int(ts) - int(row["last_run"]) >= int(interval)
+
+    def mark_observed(self, source, ts):
+        self.conn.execute(
+            "INSERT INTO observer_state(source, last_run) VALUES(?,?) "
+            "ON CONFLICT(source) DO UPDATE SET last_run=excluded.last_run",
+            (source, int(ts)),
+        )
 
     # -- ledger ---------------------------------------------------------
     def ledger(self, day, objective):
