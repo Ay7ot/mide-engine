@@ -53,6 +53,9 @@ class RuntimeTest(unittest.TestCase):
         )
         self.env.start()
         config.ensure_dirs()
+        with open(os.environ["MIDE_SYSTEMCTL"], "w", encoding="utf-8") as handle:
+            handle.write("#!/bin/sh\nexit 0\n")
+        os.chmod(os.environ["MIDE_SYSTEMCTL"], 0o755)
         self.store = storemod.Store(config.db_path())
         self.store.init()
         self.system = FakeSystem()
@@ -236,7 +239,8 @@ class RuntimeTest(unittest.TestCase):
 
     def test_workspace_escape_is_rejected(self):
         self.assertFalse(executor._inside_workspaces(self.tmp))
-        self.assertTrue(executor._inside_workspaces(config.workspaces_dir()))
+        self.assertFalse(executor._inside_workspaces(config.workspaces_dir()))
+        self.assertTrue(executor._inside_workspaces(os.path.join(config.workspaces_dir(), "mide-1-repo")))
 
     def test_artifact_dir_is_cleared_between_attempts(self):
         job_id = self.store.enqueue("obj", "fake")
@@ -307,6 +311,93 @@ class RuntimeTest(unittest.TestCase):
         finally:
             store.close()
         self.assertEqual(data["day"], storemod.utc_day())
+
+    def make_repo(self, name="repo"):
+        repo = os.path.join(self.tmp, name)
+        os.makedirs(repo)
+        subprocess.run(["git", "init", "-q", repo], check=True)
+        with open(os.path.join(repo, "README.md"), "w", encoding="utf-8") as handle:
+            handle.write("hello\n")
+        subprocess.run(["git", "-C", repo, "add", "."], check=True)
+        subprocess.run(
+            ["git", "-C", repo, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-qm", "init"],
+            check=True,
+        )
+        return repo
+
+    def test_repo_job_retry_recreates_worktree(self):
+        repo = self.make_repo("retry-repo")
+        job_id = self.store.enqueue("obj", "fake", repo=repo)
+        tick.run_tick(self.store, self.policy, self.system)
+        job = self.store.get_job(job_id)
+        self.assertEqual(job["state"], "running")
+        self.assertTrue(os.path.isdir(job["worktree"]))
+        self.system.finish(unit_name(job_id))
+
+        with mock.patch.dict(os.environ, {"MIDE_RUNTIME_FAKE_EXIT": "3"}):
+            self.assertEqual(executor.job_run(self.store, self.policy, job_id), 1)
+        job = self.store.get_job(job_id)
+        self.assertEqual(job["state"], "queued")
+        self.assertIsNone(job["worktree"])
+
+        tick.run_tick(self.store, self.policy, self.system)
+        job = self.store.get_job(job_id)
+        self.assertEqual(job["state"], "running")
+        self.assertTrue(os.path.isdir(job["worktree"]))
+        self.assertEqual(executor.job_run(self.store, self.policy, job_id), 0)
+        self.assertEqual(self.store.get_job(job_id)["state"], "succeeded")
+
+    def test_backpressure_blocks_admission(self):
+        guard = os.path.join(self.tmp, "guard-status")
+        with open(guard, "w", encoding="utf-8") as handle:
+            handle.write("2026-12-10T00:00:00Z load=4 agent_mem=15GiB agent_swap=4096MiB\n")
+        job_id = self.store.enqueue("obj", "fake")
+        with mock.patch.dict(os.environ, {"MIDE_RUNTIME_GUARD_STATUS": guard}):
+            tick.run_tick(self.store, self.policy, self.system)
+        self.assertEqual(self.store.get_job(job_id)["state"], "queued")
+        self.assertEqual(self.system.units, {})
+
+    def test_unknown_unit_state_is_not_abandoned(self):
+        class UnknownSystem:
+            def run_unit(self, *args, **kwargs):
+                raise AssertionError("no launch expected")
+
+            def is_active(self, unit):
+                return None
+
+            def stop_unit(self, unit):
+                pass
+
+        job_id = self.store.enqueue("obj", "fake")
+        self.start_job(job_id)
+        self.age_job(job_id)
+        tick.run_tick(self.store, self.policy, UnknownSystem())
+        self.assertEqual(self.store.get_job(job_id)["state"], "running")
+
+    def test_unblock_refuses_an_active_unit(self):
+        fake = os.path.join(self.tmp, "systemctl-active")
+        with open(fake, "w", encoding="utf-8") as handle:
+            handle.write("#!/bin/sh\necho active\nexit 0\n")
+        os.chmod(fake, 0o755)
+        job_id = self.store.enqueue("obj", "fake")
+        self.start_job(job_id)
+        self.store.transition(job_id, ["running"], "failed", ended_at=storemod.now(), error_class="x", verdict="failed")
+        self.store.transition(job_id, ["failed"], "blocked")
+        with mock.patch.dict(os.environ, {"MIDE_SYSTEMCTL": fake}):
+            self.assertEqual(cli.main(["unblock", str(job_id)]), 1)
+        self.assertEqual(self.store.get_job(job_id)["state"], "blocked")
+
+    def test_status_does_not_create_a_store(self):
+        absent = os.path.join(self.tmp, "absent-runtime")
+        with mock.patch.dict(os.environ, {"MIDE_RUNTIME_HOME": absent}):
+            self.assertEqual(cli.main(["status"]), 1)
+        self.assertFalse(os.path.exists(absent))
+
+    def test_debug_env_is_forwarded_to_units(self):
+        with mock.patch.dict(os.environ, {"MIDE_RUNTIME_FAKE_EXIT": "7"}):
+            env = executor._env()
+        self.assertEqual(env["MIDE_RUNTIME_FAKE_EXIT"], "7")
+        self.assertIn("MIDE_DATA", env)
 
     def test_pause_blocks_new_work(self):
         with open(config.pause_flag(), "w", encoding="utf-8") as handle:
@@ -387,13 +478,14 @@ class RuntimeTest(unittest.TestCase):
         job_id = self.store.enqueue("obj", "health-snapshot", repo=repo)
         job = self.start_job(job_id)
         self.assertTrue(job["worktree"].startswith(config.workspaces_dir()))
+        worktree = job["worktree"]
         self.assertEqual(executor.job_run(self.store, self.policy, job_id), 0)
         job = self.store.get_job(job_id)
         self.assertEqual(job["state"], "succeeded")
         snapshot = json.load(open(os.path.join(job["artifact_dir"], "snapshot.json"), encoding="utf-8"))
         self.assertTrue(snapshot["git"]["head"]["stdout"])
         self.assertEqual(snapshot["git"]["status"]["stdout"], "")
-        self.assertFalse(os.path.exists(job["worktree"]))
+        self.assertFalse(os.path.exists(worktree))
 
     # -- digest and status ----------------------------------------------
     def test_digest_reports_states(self):

@@ -44,7 +44,7 @@ def _workspace_root():
 def _inside_workspaces(path):
     root = _workspace_root()
     real = os.path.realpath(path)
-    return real == root or real.startswith(root + os.sep)
+    return real.startswith(root + os.sep)
 
 
 def create_workspace(job):
@@ -107,7 +107,7 @@ def launch(store, policy, system, job):
     job_id = job["id"]
     unit = unit_name(job_id)
     worktree = job.get("worktree")
-    if job.get("repo") and not worktree:
+    if job.get("repo") and (not worktree or not os.path.isdir(worktree)):
         worktree = create_workspace(job)
         store.set_fields(job_id, worktree=worktree)
         job = store.get_job(job_id)
@@ -143,6 +143,17 @@ def job_run(store, policy, job_id):
         return 2
 
     artifact_dir = os.path.join(config.artifacts_dir(), str(job_id))
+    if os.path.islink(artifact_dir) or (os.path.exists(artifact_dir) and not os.path.isdir(artifact_dir)):
+        store.transition(
+            job_id,
+            ["running"],
+            "failed",
+            ended_at=now(),
+            error_class="bad_artifact_dir",
+            verdict="failed",
+            summary="artifact directory is not a real directory",
+        )
+        return 1
     shutil.rmtree(artifact_dir, ignore_errors=True)
     os.makedirs(artifact_dir, exist_ok=True)
     workdir = job.get("worktree")
@@ -224,5 +235,7 @@ def job_run(store, policy, job_id):
         )
 
     if not os.environ.get("MIDE_RUNTIME_KEEP_WORKTREE"):
-        remove_workspace(store.get_job(job_id))
+        current = store.get_job(job_id)
+        remove_workspace(current)
+        store.set_fields(job_id, worktree=None)
     return 0 if ok else 1

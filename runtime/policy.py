@@ -201,10 +201,6 @@ def write_default(path):
     return path
 
 
-def caps(policy):
-    return policy["caps"]
-
-
 def objective(policy, name):
     for obj in policy["objectives"]:
         if obj["name"] == name:

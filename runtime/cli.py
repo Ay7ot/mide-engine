@@ -26,7 +26,7 @@ def _open(init=True):
         path = config.db_path()
         if not os.path.exists(path):
             raise RuntimeError("runtime store not found: run 'mide runtime init'")
-        store = Store(path)
+        store = Store(path, create=False)
         store.check()
         return store
     config.ensure_dirs()
@@ -216,6 +216,11 @@ def cmd_unblock(args):
         if job["state"] != "blocked":
             print("job %s is %s, not blocked" % (args.id, job["state"]), file=sys.stderr)
             return 1
+        unit = job.get("unit") if is_valid_unit(job.get("unit")) else unit_name(job["id"])
+        active = RealSystem().is_active(unit)
+        if active is not False:
+            print("job %s unit %s is still active; stop it before unblocking" % (args.id, unit), file=sys.stderr)
+            return 1
         store.transition(
             args.id,
             ["blocked"],
@@ -240,11 +245,15 @@ def cmd_pause(args):
     holder = "pause-%s" % os.getpid()
     acquired = _acquire_wait(store, holder, 60)
     stopped = []
+    stuck = []
 
     def stop_pass():
         for job in store.list_jobs(states=["running", "verifying"], limit=100):
             unit = job.get("unit") if is_valid_unit(job.get("unit")) else unit_name(job["id"])
             system.stop_unit(unit)
+            if system.is_active(unit) is not False:
+                stuck.append(job["id"])
+                continue
             try:
                 store.transition(job["id"], [job["state"]], "failed", ended_at=int(time.time()), error_class="paused", verdict="failed", summary="paused by operator")
                 store.transition(job["id"], ["failed"], "queued", attempt=int(job["attempt"]))
@@ -263,6 +272,8 @@ def cmd_pause(args):
         store.close()
     if not acquired:
         print("warning: a tick did not release the lock; a unit may have started before the pause", file=sys.stderr)
+    if stuck:
+        print("warning: %d job(s) could not be stopped and are still running" % len(set(stuck)), file=sys.stderr)
     print("paused; stopped %d running job(s)" % len(stopped))
     return 0
 

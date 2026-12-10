@@ -21,18 +21,18 @@ def _clean(value):
 
 def render(store, day=None):
     day = day or utc_day()
-    jobs = [
-        job
-        for job in store.list_jobs(limit=500)
-        if utc_day(job.get("ended_at") or job["created_at"]) == day
-    ]
+    all_jobs = store.list_jobs(limit=1000)
+    admitted = [job for job in all_jobs if utc_day(job["created_at"]) == day]
+    finished = [job for job in all_jobs if job.get("ended_at") and utc_day(job["ended_at"]) == day]
+    running = [job for job in all_jobs if job["state"] in ("running", "verifying")]
+    blocked = [job for job in all_jobs if job["state"] == "blocked"]
     counts = {}
-    for job in jobs:
+    for job in admitted:
         counts[job["state"]] = counts.get(job["state"], 0) + 1
     total = store.ledger_total(day)
 
     lines = ["# Mide runtime digest, %s" % day, ""]
-    lines.append("Jobs today: %d, tokens recorded: %d." % (total["jobs"], total["tokens"]))
+    lines.append("Admitted today (UTC): %d, tokens recorded: %d." % (total["jobs"], total["tokens"]))
     lines.append("")
     lines.append("| state | count |")
     lines.append("|---|---|")
@@ -40,7 +40,6 @@ def render(store, day=None):
         lines.append("| %s | %d |" % (state, counts.get(state, 0)))
     lines.append("")
 
-    blocked = [job for job in jobs if job["state"] == "blocked"]
     if blocked:
         lines.append("## Needs a decision")
         lines.append("")
@@ -56,7 +55,7 @@ def render(store, day=None):
             )
         lines.append("")
 
-    done = [job for job in jobs if job["state"] == "succeeded"]
+    done = [job for job in finished if job["state"] == "succeeded"]
     if done:
         lines.append("## Done")
         lines.append("")
@@ -64,7 +63,6 @@ def render(store, day=None):
             lines.append("- job %s, %s: %s" % (job["id"], _clean(job["kind"]), _clean(job.get("summary") or "ok")))
         lines.append("")
 
-    running = [job for job in jobs if job["state"] in ("running", "verifying")]
     if running:
         lines.append("## Running")
         lines.append("")
@@ -72,7 +70,7 @@ def render(store, day=None):
             lines.append("- job %s, %s started %s" % (job["id"], _clean(job["kind"]), _fmt(job.get("started_at"))))
         lines.append("")
 
-    if not jobs:
+    if not admitted and not running:
         lines.append("No jobs today. If an objective is active, that is a signal, not silence.")
         lines.append("")
     return "\n".join(lines)

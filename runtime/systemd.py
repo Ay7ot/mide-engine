@@ -22,7 +22,7 @@ def is_valid_unit(name):
 
 class RealSystem:
     def __init__(self, runner=None, ctl=None):
-        self.runner = runner or os.environ.get("MIDE_SYSTEMD_RUN") or "systemd-run"
+        self.runner = runner or "systemd-run"
         self.ctl = ctl or os.environ.get("MIDE_SYSTEMCTL") or "systemctl"
 
     def run_unit(self, unit, argv, cwd, env, props):
@@ -61,8 +61,10 @@ class RealSystem:
                 text=True,
                 timeout=15,
             )
-        except (OSError, subprocess.TimeoutExpired):
-            return False
+        except subprocess.TimeoutExpired:
+            return None
+        except OSError:
+            return None
         return proc.stdout.strip() == "active"
 
     def stop_unit(self, unit):

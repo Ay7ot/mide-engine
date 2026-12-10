@@ -59,7 +59,8 @@ def reconcile(store, policy, system, ts):
     abandoned = []
     for job in store.list_jobs(states=["running", "verifying"], limit=200):
         unit = job.get("unit") or unit_name(job["id"])
-        if system.is_active(unit):
+        active = system.is_active(unit)
+        if active is None or active:
             continue
         last = job.get("heartbeat_at") or job.get("started_at") or job["created_at"]
         if ts - int(last) < threshold:
@@ -186,7 +187,7 @@ def cleanup_workspaces(store):
     Covers launch failures and blocks, where `job_run` never got to clean up.
     Artifacts stay; only the checkout goes.
     """
-    for job in store.list_jobs(states=["succeeded", "failed", "blocked", "rejected"], limit=200):
+    for job in store.list_jobs(states=["succeeded", "failed", "blocked", "rejected"], limit=1000):
         if job.get("worktree"):
             executor.remove_workspace(job)
             store.set_fields(job["id"], worktree=None)
@@ -208,16 +209,21 @@ def run_tick(store, policy, system, ts=None):
         _log({"ts": ts, **result})
         return result
     store.heartbeat(mode, VERSION)
-    if mode_of(policy) != "run":
+    final_mode = mode_of(policy)
+    if final_mode != "run":
+        store.heartbeat("paused", VERSION)
         result["mode"] = "paused"
         store.release_lock("tick", holder)
         _log({"ts": ts, **result})
         return result
+    store.heartbeat("run", VERSION)
     try:
         sync_objectives(store, policy)
         result["abandoned"] = reconcile(store, policy, system, ts)
         result["scheduled"] = schedule_due(store, policy, ts)
-        store.acquire_lock("tick", holder, ttl)
+        if not store.acquire_lock("tick", holder, ttl):
+            result["skipped"] = "lock_lost"
+            return result
         result["launched"] = admit(store, policy, system, ts)
         cleanup_workspaces(store)
     finally:

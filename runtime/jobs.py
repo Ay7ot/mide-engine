@@ -75,7 +75,7 @@ def health_snapshot(job, ctx):
         "free_bytes": usage.free,
     }
     snapshot["memory"] = _meminfo()
-    guard = "/var/lib/agent-guard/last-status"
+    guard = os.environ.get("MIDE_RUNTIME_GUARD_STATUS", "/var/lib/agent-guard/last-status")
     if os.path.isfile(guard):
         try:
             with open(guard, "r", encoding="utf-8") as handle:

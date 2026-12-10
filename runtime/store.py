@@ -138,9 +138,12 @@ def utc_day(ts=None):
     return time.strftime("%Y-%m-%d", time.gmtime(now() if ts is None else ts))
 
 
-def connect(path):
+def connect(path, create=True):
     parent = os.path.dirname(os.path.abspath(path))
-    os.makedirs(parent, exist_ok=True)
+    if create:
+        os.makedirs(parent, exist_ok=True)
+    elif not os.path.exists(path):
+        raise RuntimeError("runtime store not found: %s" % path)
     conn = sqlite3.connect(path, timeout=5.0, isolation_level=None)
     try:
         os.chmod(path, 0o600)
@@ -163,9 +166,9 @@ def _dict(row):
 
 
 class Store:
-    def __init__(self, path):
+    def __init__(self, path, create=True):
         self.path = path
-        self.conn = connect(path)
+        self.conn = connect(path, create=create)
 
     def close(self):
         self.conn.close()
@@ -208,8 +211,12 @@ class Store:
                 "store schema version %s, expected %s; refusing to run"
                 % (row["value"], SCHEMA_VERSION)
             )
-        if not self.integrity_ok():
+        if not self.quick_check_ok():
             raise RuntimeError("store integrity check failed: %s" % self.path)
+
+    def quick_check_ok(self):
+        row = self.conn.execute("PRAGMA quick_check").fetchone()
+        return row is not None and row[0] == "ok"
 
     # -- objectives -----------------------------------------------------
     def upsert_objective(self, name, spec):
