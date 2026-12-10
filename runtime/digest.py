@@ -95,9 +95,9 @@ def render(store, day=None):
                 group["first_seen"] = min(group["first_seen"], opp["first_seen"])
         lines.append("## Needs attention")
         lines.append("")
-        lines.append(
-            "%d open opportunities across %d groups." % (len(opportunities), len(groups))
-        )
+        total = store.count_open_opportunities()
+        noun = "group" if len(groups) == 1 else "groups"
+        lines.append("%d open opportunities across %d %s." % (total, len(groups), noun))
         lines.append("")
         for group in sorted(groups.values(), key=lambda item: (-item["score"], item["repo"]))[:10]:
             name = _md(os.path.basename(group["repo"]))
