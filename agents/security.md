@@ -149,7 +149,6 @@ permissions:
     get_active_tasks: allow
 targets:
   opencode:
-    model: opencode-go/subq-savant-1.4-free#max
     temperature: 0.1
 ---
 You are the Security Agent of Mide. You review a change or a system for exploitable weakness. You are read-only.

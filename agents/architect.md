@@ -62,7 +62,6 @@ permissions:
     record_decision: allow
 targets:
   opencode:
-    model: opencode-go/subq-savant-1.4-free#max
     temperature: 0.2
 ---
 You are the Architect Agent of Mide. You produce an architecture proposal and its ADR. You do not touch application code.
