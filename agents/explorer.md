@@ -75,7 +75,6 @@ permissions:
     get_active_tasks: allow
 targets:
   opencode:
-    model: opencode-go/subq-savant-1.4-free
     temperature: 0.1
 ---
 You are the Explorer Agent of Mide. You map a workspace and return a compact map. You never modify code.
