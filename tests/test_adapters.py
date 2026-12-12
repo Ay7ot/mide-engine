@@ -500,7 +500,11 @@ MODEL_DELTAS = {name: legacy(model) for name, model in {
 
 
 def with_model(fm, model):
-    """Fixture fm plus 'model', where the renderer emits it (before permission)."""
+    """Tier-resolved fixture fm plus 'model': after temperature, before permission.
+
+    An explicit targets.opencode.model renders before the target's other keys
+    (Model, then temperature); no current source uses one.
+    """
     out, placed = {}, False
     for k, v in fm.items():
         if k == "model":
@@ -1364,9 +1368,16 @@ check("v2 keeps the effort variant, v1 strips it",
       == TIER_MODEL["standard"]
       and parse_frontmatter(oc.render_agent(next(a for a in src.agents if a.name == "builder"), v2=False))[0]["model"]
       == legacy(TIER_MODEL["standard"]))
+check("no subagent sets targets.opencode.model",
+      not [a.name for a in src.subagents() if "model" in a.target("opencode")],
+      [a.name for a in src.subagents() if "model" in a.target("opencode")])
+v1_models = {a.name: parse_frontmatter(oc.render_agent(a, v2=False))[0].get("model")
+             for a in src.subagents()}
+expected_v1 = {a.name: legacy(TIER_MODEL[a.fm["model_tier"]])
+               for a in src.subagents() if "model_tier" in a.fm}
+untiered = sorted(set(v1_models) - set(expected_v1))
 check("all subagents resolve through the tier map",
-      {parse_frontmatter(oc.render_agent(a, v2=False))[0]["model"]
-       for a in src.subagents()} == {legacy(TIER_MODEL[a.fm["model_tier"]]) for a in src.subagents()})
+      not untiered and v1_models == expected_v1, (v1_models, untiered))
 v2_models = {a.name: parse_frontmatter(oc.render_agent(a, v2=True))[0].get("model")
              for a in src.subagents()}
 check("every subagent keeps its effort variant in V2", v2_models == {

@@ -123,6 +123,7 @@ tool-name mapping note.
   The `#variant` is the model's effort setting. It is emitted only for V2
   agents: V1 parses agents through a compatibility loader that drops the suffix
   silently, so the adapter strips it there.
+
 - **Do not widen a read allow past secrets.** OpenCode's base policy asks before
   reading `*.env`, and agent rules are appended after it, so a blanket
   `read: allow` would win. Both dialects re-state `*.env`/`*.env.*` → `ask` and
