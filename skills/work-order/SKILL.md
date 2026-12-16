@@ -30,6 +30,7 @@ A work order is not a summary. It is the contract the builder implements and the
 | **System design** | Every runtime component the change adds, removes or changes. Run the `system-design-review` component table. For each present component: failure removed, failure introduced, signal, owner, rollback and source. For every external row (external dependency, data store, search index, cache, queue, rate limiter or public API): a source and date. For each absent component: why it is safe to omit, and the limit that would make it necessary. |
 | **Acceptance tests** | The behavioral test for each risky row. A source-pin test is not enough for logic, money, time, state or copy. |
 | **Verification** | The exact commands for tests, typecheck, lint and build, plus what cannot run here. |
+| **Review artifacts** | Pull request artifacts to publish to the PR's Artifacts tab (Markdown or self-contained HTML, name, commit association, owner of publication), or `n/a` with the reason. Use the `pr-artifacts` skill. |
 | **Definition of done** | Every contract row proven or marked as a gap. The flow run end to end, or the gap stated. |
 
 If a row does not apply, write `n/a` and the reason. Do not leave it blank.
@@ -68,6 +69,7 @@ System design:
   Research:
 Acceptance tests:
 Verification:
+Review artifacts:
 Definition of done:
 Stop conditions:
 ```
@@ -94,5 +96,6 @@ The builder infers implementation details from the repo, docs and tests. It retu
 - [ ] Top three risks and the decisions required are written down
 - [ ] Behavioral acceptance test per risky row
 - [ ] Verification commands and definition of done
+- [ ] Review artifacts row: publication target, format, name and commit association, or `n/a` with the reason
 - [ ] Stop conditions limited to real decisions
 - [ ] Worktree, branch and base SHA named

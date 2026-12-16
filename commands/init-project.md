@@ -16,7 +16,7 @@ Run the project initialization workflow for the current workspace. Works for a g
    - For an empty folder: map it as empty, note "no code yet", and proceed with registration.
 3. Determine the project name: use the workspace folder name unless context indicates otherwise. Check `mide-memory` MCP `get_project_context` to see if already registered.
 4. Do NOT overwrite existing documentation without inspection. Read existing docs first; merge and improve, keep what is accurate.
-5. Generate or improve `AGENTS.md` in the workspace root covering: project overview, stack, architecture, conventions, testing strategy, build/lint/test commands, key entry points, operational envelope, system design constraints, how to use Mide memory tools, and (for multi-repo workspaces) the repo layout.
+5. Generate or improve `AGENTS.md` in the workspace root covering: project overview, stack, architecture, conventions, testing strategy, build/lint/test commands, key entry points, operational envelope, system design constraints, PR review artifacts (whether the repository uses GitHub pull request artifacts, the publishing path — `gh pr-artifact` extension or REST API per the `pr-artifacts` skill — and the naming and commit-association convention), how to use Mide memory tools, and (for multi-repo workspaces) the repo layout.
 6. Register the project in Mide via `mide-memory` MCP:
    - `update_project_state` (project name, state = "Registered during /init-project", status = "active") to create `projects/<name>/context.md`, `architecture.md`, `state.md`.
    - `record_task` (title "Project initialized", project, status "done") to mark registration.
@@ -24,7 +24,7 @@ Run the project initialization workflow for the current workspace. Works for a g
    - In `context.md`, record the workspace layout explicitly: "Workspace root: <path> — git repo" or "Workspace root: <path> — not a git repo; embedded repos: <list>".
 7. Write the operational envelope and the baseline system design table into `projects/<name>/architecture.md`: expected load and growth, latency and availability target, data volume, external dependencies, failure budget, on-call owner, rollback, and the `system-design-review` component check (present/absent/n/a with reasons and sources). For each external component, record a source and date where known. The baseline table may start with `research pending` rows, but resolve them before the first triggered build. Do not invent vendor limits. For a brand-new project with no runtime components, mark the table `n/a` with the reason. If an input is unknown, mark it as an open question; do not invent a number.
 8. Identify missing documentation and note it in the project `context.md` under "Missing documentation".
-9. Configure relevant skills and note MCP access relevant to the project in `AGENTS.md`.
+9. Configure relevant skills and note MCP access relevant to the project in `AGENTS.md`. If the repository is on github.com and uses pull request artifacts, record in `projects/<name>/context.md` whether artifacts are enabled, the publishing path, and any project convention for names and commit association; note that the capability is a public preview enabled per user. Do not invent that a repository has it enabled: verify with `gh pr-artifact --help`/`list` or the REST API and state what was confirmed.
 10. Record initial project state.
 
 ## Output
