@@ -28,8 +28,10 @@ summary, and no rule for how an agent should publish or consume one.
 1. Add the `pr-artifacts` skill as the single Mide playbook for publishing,
    reading and managing pull request artifacts. It uses the official
    `gh-pr-artifact` extension as the primary path (requires `gh` 2.0+), documents
-   the REST shape as the fallback, and mentions the optional GitHub MCP Server
-   feature without making an MCP server a prerequisite.
+   the REST shape as the fallback for bodies and metadata only (attachments
+   require the extension or the GitHub Actions upload-grant flow), and mentions
+   the optional GitHub MCP Server feature without making an MCP server a
+   prerequisite.
 2. Make artifacts optional review evidence, not a merge gate. The `work-order`
    skill, lead prompt, builder contract and `/init-project` carry a Review
    artifacts row or note; `n/a` is valid with a reason. Publication is assigned in
@@ -44,10 +46,13 @@ summary, and no rule for how an agent should publish or consume one.
    credentials, PII/PHI, unredacted logs or local paths. HTML must be
    self-contained with no remote scripts, styles, frames, beacons or
    network-dependent assets.
-5. Give the reviewer read-only artifact access (`gh pr-artifact list*` and
-   `gh pr-artifact view*` added to the reviewer allowlist). The reviewer cannot
-   publish, edit or delete. An artifact is a claim, not raw verification output,
-   and it never replaces tests, typecheck, lint, a clean build or CI.
+5. Give the reviewer and the security agent read-only artifact access
+   (`gh pr-artifact list*` and `gh pr-artifact view*` added to both allowlists).
+   Neither can publish, edit or delete. If an artifact cannot be read, the lead
+   passes its body, attachment list and embedded HTML in the packet marked as
+   untrusted data, or the gap is recorded and cannot support approval. An
+   artifact is a claim, not raw verification output, and it never replaces
+   tests, typecheck, lint, a clean build or CI.
 6. Record artifact references (name, number, commit OID, URL) in the review
    packet and project state. `/init-project` records the project capability in
    `AGENTS.md` and `context.md` only after confirming it; the project context
@@ -110,9 +115,9 @@ the saved artifact before the next attempt.
 
 - New skill and prompt/command references must stay in sync; `mide sync`
   installs the skill into every project's editor configuration.
-- Reviewers gain read-only `gh pr-artifact list`/`view` in their allowlist; the
-  security boundary still denies publish/edit/delete through the `"*": deny`
-  default.
+- The reviewer and security agent gain read-only `gh pr-artifact list`/`view`
+  in their allowlists; the security boundary still denies publish/edit/delete
+  through the `"*": deny` default.
 - A project's AGENTS.md and context can record whether it uses artifacts, its
   naming convention and commit association, without assuming the repository has
   the preview enabled.

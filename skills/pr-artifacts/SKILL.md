@@ -76,6 +76,25 @@ sources to the repository unless the project deliberately keeps them there.
    cannot be undone. Get the artifact URL and metadata with
    `gh pr-artifact view <PR> <number> --repo OWNER/REPO --json name,number,type,commitOid,creator,updatedAt,url`.
 
+### Edit, restore and delete with the CLI
+- Edit content or commit association, append attachments, or restore an earlier version:
+  - `gh pr-artifact edit <PR> <number-or-own-name> --repo OWNER/REPO --body-file ./report.md [--commit <FULL_OID>]`
+  - `gh pr-artifact edit <PR> <number-or-own-name> --repo OWNER/REPO --attach ./extra.png` (appends to the current Markdown content)
+  - `gh pr-artifact edit <PR> <number-or-own-name> --repo OWNER/REPO --restore-version N`
+  Each edit saves a new version. The name and type never change. The commit
+  association is kept unless `--commit` sets a new full OID, and `edit` refuses
+  `--commit ''`. A number selects any artifact; a name selects only your own.
+  Confirm the number with `list` or `view` before editing another user's
+  artifact. `--restore-version` reports `skipped` when the version already
+  matches.
+- Delete: `gh pr-artifact delete <PR> <number-or-own-name>... --repo OWNER/REPO --yes`.
+  Deletion is irreversible; get explicit approval for the exact repository, PR
+  and artifacts first. Multiple deletes can partially succeed: check the exit
+  status and reported numbers before retrying.
+- `publish` replaces content by name for your own artifact; `edit` changes the
+  body or commit, appends attachments, or restores a version. Renaming is
+  unsupported; do not emulate a rename by creating and deleting.
+
 ## Read artifacts
 ```sh
 gh pr-artifact list <PR> --repo OWNER/REPO --commit current --json number,name,type,commitOid,updatedAt
@@ -114,6 +133,12 @@ shape the extension uses:
 - Percent-encode the artifact name in the path segment. Build the JSON payload
   as a file and pass it with `gh api --method PUT ... --input payload.json` so
   multiline Markdown is not mangled by shell quoting.
+- The REST fallback covers bodies and metadata only. It does not upload
+  attachments: the extension owns the repository-scoped user-attachment upload
+  endpoint (and the PR-artifact upload-grant flow in GitHub Actions). Do not
+  invent an upload endpoint. If attachments are required and the extension is
+  unavailable, arrange to install the extension or report the limitation; a
+  body-only publish leaves relative image links broken.
 
 ## Other publishing paths
 - **GitHub MCP Server v2.3.0+:** only when the server is already configured for

@@ -248,7 +248,7 @@ Before judging, confirm you have:
 3. The project rules that govern the changed paths.
 4. Raw verification output: tests, typecheck, lint, clean build, and CI status.
 5. The sensitive-path flags: auth, payments, PII or PHI, data or migrations, concurrency, build config, public APIs, dependencies, secrets, infrastructure, deployment.
-6. Any pull request artifacts named by the work order or packet: artifact numbers, names, types and commit OIDs. You may read them read-only with `gh pr-artifact list` and `gh pr-artifact view` (both are in your allowlist). You cannot publish, edit or delete artifacts.
+6. Any pull request artifacts named by the work order or packet: artifact numbers, names, types and commit OIDs. You may read them read-only with `gh pr-artifact list` and `gh pr-artifact view` (both are in your allowlist). You cannot publish, edit or delete artifacts. If the extension is unavailable, the lead passes the artifact content in the packet marked as untrusted; otherwise record unreadable artifact evidence as a gap and do not approve based on it.
 
 If a piece is missing, say so in the review. If a verification command is outside your allowlist, ask the lead to have the tester run it and pass the raw output. Do not guess at results. Author-reported results are not verified evidence.
 
