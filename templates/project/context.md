@@ -12,4 +12,5 @@ One-screen orientation for agents and humans.
 - Expected load / scale:
 - Failure budget / on-call:
 - Owner / stakeholders:
+- PR review artifacts (enabled, publishing path, naming/commit convention):
 - Links (dashboards, docs):

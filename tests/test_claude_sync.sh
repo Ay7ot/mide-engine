@@ -88,6 +88,9 @@ expect_contains "reviewer bash guarded" "mide_guard.py bash --allow 'git diff *'
 expect_contains "reviewer can run tests" "--allow 'npm test'" "$reviewer"
 expect_contains "reviewer can run build" "--allow 'npm run build'" "$reviewer"
 expect_contains "reviewer can run CI status" "--allow 'gh pr checks'" "$reviewer"
+expect_contains "reviewer can list PR artifacts" "--allow 'gh pr-artifact list*'" "$reviewer"
+expect_contains "reviewer can view PR artifacts" "--allow 'gh pr-artifact view*'" "$reviewer"
+expect_missing "reviewer cannot publish PR artifacts" "--allow 'gh pr-artifact publish*'" "$reviewer"
 expect_contains "reviewer can run script variants" "--allow 'npm run test:*'" "$reviewer"
 expect_contains "reviewer can run local binaries" "--allow './node_modules/.bin/tsc *'" "$reviewer"
 expect_contains "reviewer can inspect another worktree" "--allow 'git -C * status *'" "$reviewer"
@@ -302,7 +305,11 @@ R=(bash --allow 'git branch *' --allow 'git remote *' --allow 'git *')
 N=(bash --allow 'npm *' --deny 'npm publish *')
 [ "$(guard '{"tool_input":{"command":"npm publish x"}}' "${N[@]}")" = 2 ] && ok "deny inside allowlist blocks" || no "deny inside allowlist blocks"
 [ "$(guard '{"tool_input":{"command":"npm test"}}' "${N[@]}")" = 0 ] && ok "allowlist still allows" || no "allowlist still allows"
-RV=(bash --allow 'npm test' --allow 'npm run build' --allow 'gh pr checks' --allow 'go test ./...')
+RV=(bash --allow 'npm test' --allow 'npm run build' --allow 'gh pr checks' --allow 'gh pr-artifact list*' --allow 'gh pr-artifact view*' --allow 'go test ./...')
+[ "$(guard '{"tool_input":{"command":"gh pr-artifact list 1 --repo o/r"}}' "${RV[@]}")" = 0 ] && ok "reviewer artifact list allowed" || no "reviewer artifact list allowed"
+[ "$(guard '{"tool_input":{"command":"gh pr-artifact view 1 7 --json body"}}' "${RV[@]}")" = 0 ] && ok "reviewer artifact view allowed" || no "reviewer artifact view allowed"
+[ "$(guard '{"tool_input":{"command":"gh pr-artifact publish 1 --name x --body hi"}}' "${RV[@]}")" = 2 ] && ok "reviewer artifact publish blocked" || no "reviewer artifact publish blocked"
+[ "$(guard '{"tool_input":{"command":"gh pr-artifact delete 1 7 --yes"}}' "${RV[@]}")" = 2 ] && ok "reviewer artifact delete blocked" || no "reviewer artifact delete blocked"
 [ "$(guard '{"tool_input":{"command":"npm test"}}' "${RV[@]}")" = 0 ] && ok "reviewer test command allowed" || no "reviewer test command allowed"
 [ "$(guard '{"tool_input":{"command":"npm run build"}}' "${RV[@]}")" = 0 ] && ok "reviewer build command allowed" || no "reviewer build command allowed"
 [ "$(guard '{"tool_input":{"command":"npm install"}}' "${RV[@]}")" = 2 ] && ok "reviewer install blocked" || no "reviewer install blocked"
