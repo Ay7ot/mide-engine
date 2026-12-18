@@ -254,7 +254,8 @@ user-visible web changes it adds a three-viewport visual QA pass. The reviewer
 gets a review packet: the head SHA, the pre-flight output, the diff and changed
 files, the work order and acceptance criteria, the system design block and
 research evidence, raw test/typecheck/lint/clean-build/CI output, the project
-rules, and the sensitive-path flags. It may run the
+rules, the sensitive-path flags, and any `TESTING.md` test map and visual QA
+report when present. It may run the
 verification commands in its allowlist; if a command is not permitted, the
 tester runs it and passes the raw output. It runs the `code-review` passes,
 including a cross-boundary pass and the semantic passes: surface inventory, data

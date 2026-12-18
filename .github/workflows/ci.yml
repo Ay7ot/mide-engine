@@ -17,6 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
@@ -26,7 +28,7 @@ jobs:
         run: bash -n scripts/mide && bash -n scripts/eng
 
       - name: Syntax check (python)
-        run: python3 -m py_compile mcp/mide-memory/server.py mcp/engineering-memory/server.py scripts/mide_sync.py scripts/eos_sync.py scripts/mide_runtime.py scripts/review_preflight.py runtime/__init__.py runtime/config.py runtime/store.py runtime/policy.py runtime/systemd.py runtime/jobs.py runtime/observers.py runtime/executor.py runtime/tick.py runtime/digest.py runtime/cli.py adapters/common.py adapters/opencode/adapter.py adapters/claude/adapter.py adapters/claude/hooks/mide_guard.py adapters/claude/hooks/eos_guard.py
+        run: python3 -m py_compile mcp/mide-memory/server.py mcp/engineering-memory/server.py scripts/mide_sync.py scripts/eos_sync.py scripts/mide_runtime.py scripts/review_preflight.py runtime/*.py adapters/common.py adapters/opencode/adapter.py adapters/claude/adapter.py adapters/claude/hooks/mide_guard.py adapters/claude/hooks/eos_guard.py
 
       - name: Script tests
         run: bash tests/test_mide.sh

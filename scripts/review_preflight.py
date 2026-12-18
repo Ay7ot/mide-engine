@@ -12,7 +12,6 @@ the changed code.
 """
 
 import argparse
-import difflib
 import hashlib
 import json
 import os
@@ -190,7 +189,7 @@ def parse_numstat(repo, diff_args):
 
 
 def git_toplevel(repo):
-    return os.fsdecode(run_git(repo, ["rev-parse", "--show-toplevel"]).strip())
+    return os.path.realpath(os.fsdecode(run_git(repo, ["rev-parse", "--show-toplevel"]).strip()))
 
 
 def git_head_sha(repo, ref="HEAD"):
@@ -198,8 +197,13 @@ def git_head_sha(repo, ref="HEAD"):
     return sha.decode("ascii", "replace").strip()
 
 
-def ls_tree_blobs(repo, ref):
-    raw = run_git(repo, ["ls-tree", "-r", "-z", ref])
+def ls_tree_blobs(repo, ref, paths=None):
+    args = ["--literal-pathspecs", "ls-tree", "-r", "-z", ref]
+    if paths is not None:
+        if not paths:
+            return {}
+        args += ["--"] + list(paths)
+    raw = run_git(repo, args)
     blobs = {}
     for entry in raw.split(b"\0"):
         if not entry:
@@ -226,39 +230,29 @@ def newline_lines(data):
     return lines
 
 
-def diff_line_counts(old_data, new_data):
-    matcher = difflib.SequenceMatcher(
-        None, newline_lines(old_data), newline_lines(new_data), autojunk=False
-    )
-    added = deleted = 0
-    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
-        if tag in ("replace", "delete"):
-            deleted += i2 - i1
-        if tag in ("replace", "insert"):
-            added += j2 - j1
-    return added, deleted
-
-
-def read_worktree_bytes(root, rel):
-    full = os.path.join(root, rel)
-    try:
-        st = os.lstat(full)
-    except OSError:
+def worktree_file_path(root, rel):
+    if not rel or "\0" in rel or os.path.isabs(rel) or rel.startswith("/"):
         return None
-    try:
-        if stat.S_ISLNK(st.st_mode):
-            return os.fsencode(os.readlink(full))
-        if stat.S_ISREG(st.st_mode):
-            with open(full, "rb") as handle:
-                return handle.read()
-    except OSError:
+    parts = rel.split("/")
+    if any(part in ("", ".", "..") for part in parts):
         return None
-    return None
+    current = root
+    for part in parts[:-1]:
+        current = os.path.join(current, part)
+        try:
+            st = os.lstat(current)
+        except OSError:
+            return None
+        if not stat.S_ISDIR(st.st_mode):
+            return None
+    return os.path.join(current, parts[-1])
 
 
 def scan_worktree_file(root, rel):
     """Return (line_count, binary, content_hash) for a worktree path."""
-    full = os.path.join(root, rel)
+    full = worktree_file_path(root, rel)
+    if full is None:
+        return 0, False, None
     try:
         st = os.lstat(full)
     except OSError:
@@ -278,7 +272,9 @@ def scan_worktree_file(root, rel):
     size = 0
     last = b""
     try:
-        with open(full, "rb") as handle:
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(full, flags)
+        with os.fdopen(fd, "rb") as handle:
             while True:
                 chunk = handle.read(1024 * 1024)
                 if not chunk:
@@ -297,6 +293,32 @@ def scan_worktree_file(root, rel):
     if binary:
         lines = 0
     return lines, binary, "sha256:" + digest.hexdigest()
+
+
+def diff_blob_to_worktree(root, blob, path):
+    """Return None when identical, else (added, deleted) from git diff."""
+    raw = run_git(
+        root,
+        [
+            "--no-pager",
+            "diff",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-color",
+            "--numstat",
+            "-z",
+            blob,
+            "--",
+            path,
+        ],
+    )
+    if not raw:
+        return None
+    token = raw.split(b"\0", 1)[0]
+    parts = token.split(b"\t", 2)
+    if len(parts) != 3:
+        raise GitError("could not parse worktree numstat entry")
+    return parse_count(parts[0]), parse_count(parts[1])
 
 
 def list_untracked(repo):
@@ -336,6 +358,39 @@ def plural(count, singular, plural_form=None):
     return "%d %s" % (count, word)
 
 
+def escape_display(value, limit=300):
+    if value is None:
+        return ""
+    text = str(value)
+    suffix = ""
+    if limit and len(text) > limit:
+        suffix = "...(+%d chars)" % (len(text) - limit)
+        text = text[:limit]
+    out = []
+    for ch in text:
+        code = ord(ch)
+        if 0xDC80 <= code <= 0xDCFF:
+            out.append("\\x%02x" % (code - 0xDC00))
+        elif ch == "\\":
+            out.append("\\\\")
+        elif ch == "\n":
+            out.append("\\n")
+        elif ch == "\r":
+            out.append("\\r")
+        elif ch == "\t":
+            out.append("\\t")
+        elif code < 0x20 or code == 0x7F or 0x80 <= code <= 0x9F:
+            out.append("\\x%02x" % code)
+        elif code > 0xFFFF:
+            out.append("\\U%08x" % code)
+        elif code in (0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E,
+                      0x2066, 0x2067, 0x2068, 0x2069):
+            out.append("\\u%04x" % code)
+        else:
+            out.append(ch)
+    return "".join(out) + suffix
+
+
 def analyse(repo, base=None, head=None, include_generated=False,
             max_lines=1000, sitting_lines=400, max_files=50, top=10):
     top = max(0, top)
@@ -349,9 +404,13 @@ def analyse(repo, base=None, head=None, include_generated=False,
         committed = False
     else:
         head_ref = head or "HEAD"
+        base_sha = git_head_sha(root, base)
         head_sha = git_head_sha(root, head_ref)
-        diff_args = [base + "..." + head_ref, "--"]
-        range_label = base + "..." + head_ref + " (head " + head_sha[:12] + ")"
+        diff_args = [base_sha + "..." + head_sha, "--"]
+        range_label = (
+            base + "..." + head_ref + " (base " + base_sha[:12]
+            + ", head " + head_sha[:12] + ")"
+        )
         committed = True
 
     changes = parse_name_status(root, diff_args)
@@ -362,7 +421,7 @@ def analyse(repo, base=None, head=None, include_generated=False,
             "(%d vs %d)" % (len(changes), len(counts))
         )
 
-    blobs = ls_tree_blobs(root, head_sha)
+    blobs = ls_tree_blobs(root, head_sha, [c["path"] for c in changes])
     records = []
     for change, (added, deleted) in zip(changes, counts):
         binary = added is None or deleted is None
@@ -399,46 +458,28 @@ def analyse(repo, base=None, head=None, include_generated=False,
             if existing is not None:
                 if existing["status"] == "D":
                     old_obj = blobs.get(path)
-                    old_data = None
                     if old_obj:
                         try:
-                            old_data = run_git(root, ["cat-file", "blob", old_obj])
+                            diffed = diff_blob_to_worktree(root, old_obj, path)
                         except GitError:
-                            old_data = None
-                    new_data = read_worktree_bytes(root, path)
-                    if old_data is not None and new_data is not None:
-                        if old_data == new_data:
+                            diffed = False
+                        if diffed is None:
                             records.remove(existing)
-                        else:
-                            binary = (
-                                b"\0" in old_data[:8192]
-                                or b"\0" in new_data[:8192]
+                        elif diffed is not False:
+                            added, deleted = diffed
+                            binary = added is None or deleted is None
+                            _, _, content_hash = scan_worktree_file(root, path)
+                            existing.update(
+                                {
+                                    "status": "M",
+                                    "old_path": None,
+                                    "added": added,
+                                    "deleted": deleted,
+                                    "lines": 0 if binary else added + deleted,
+                                    "binary": binary,
+                                    "hash": content_hash,
+                                }
                             )
-                            content_hash = "sha256:" + hashlib.sha256(new_data).hexdigest()
-                            if binary:
-                                existing.update(
-                                    {
-                                        "status": "M",
-                                        "added": None,
-                                        "deleted": None,
-                                        "lines": 0,
-                                        "binary": True,
-                                        "hash": content_hash,
-                                    }
-                                )
-                            else:
-                                added, deleted = diff_line_counts(old_data, new_data)
-                                existing.update(
-                                    {
-                                        "status": "M",
-                                        "old_path": None,
-                                        "added": added,
-                                        "deleted": deleted,
-                                        "lines": added + deleted,
-                                        "binary": False,
-                                        "hash": content_hash,
-                                    }
-                                )
                 continue
             lines, binary, content_hash = scan_worktree_file(root, path)
             records.append(
@@ -469,6 +510,8 @@ def analyse(repo, base=None, head=None, include_generated=False,
     for record in records:
         if record["status"] == "D":
             continue
+        if not include_generated and record["generated_reason"]:
+            continue
         digest = record["hash"]
         if digest is None:
             continue
@@ -481,16 +524,9 @@ def analyse(repo, base=None, head=None, include_generated=False,
             continue
         if sum(member["lines"] for member in members) == 0:
             continue
-        eligible = [
-            member
-            for member in members
-            if include_generated or not member["generated_reason"]
-        ]
-        saved = 0
-        if len(eligible) >= 2:
-            saved = sum(member["lines"] for member in eligible) - max(
-                member["lines"] for member in eligible
-            )
+        saved = sum(member["lines"] for member in members) - max(
+            member["lines"] for member in members
+        )
         duplicates.append(
             {
                 "hash": digest,
@@ -531,6 +567,16 @@ def analyse(repo, base=None, head=None, include_generated=False,
                 duplicate_savings,
             )
         )
+    ambiguous_generated = [
+        r for r in generated if r["generated_reason"] == "generated or vendored directory"
+    ]
+    if ambiguous_generated and not include_generated:
+        warnings.append(
+            "%s under common generated/vendored directory names are excluded "
+            "from effective size; verify they are generated or pass "
+            "--include-generated."
+            % plural(len(ambiguous_generated), "file")
+        )
     if effective_lines > max_lines:
         warnings.append(
             "Effective diff is %d lines; a change this large should be split "
@@ -554,7 +600,6 @@ def analyse(repo, base=None, head=None, include_generated=False,
     result = {
         "range": range_label,
         "head": head_sha,
-        "root": root,
         "files_changed": len(records),
         "additions": total_added,
         "deletions": total_deleted,
@@ -597,8 +642,8 @@ def analyse(repo, base=None, head=None, include_generated=False,
 
 def format_human(result, top=10):
     lines = []
-    lines.append("Pre-flight: " + result["range"])
-    lines.append("Head: " + result["head"])
+    lines.append("Pre-flight: " + escape_display(result["range"]))
+    lines.append("Head: " + escape_display(result["head"]))
     lines.append(
         "Files changed: %d (+%d, -%d, %d binary)"
         % (
@@ -674,11 +719,14 @@ def format_human(result, top=10):
             shown = group["files"][:top]
             for member in shown:
                 suffix = (
-                    " [%s]" % member["generated_reason"]
+                    " [%s]" % escape_display(member["generated_reason"])
                     if member["generated_reason"]
                     else ""
                 )
-                lines.append("      %s (%d lines)%s" % (member["path"], member["lines"], suffix))
+                lines.append(
+                    "      %s (%d lines)%s"
+                    % (escape_display(member["path"]), member["lines"], suffix)
+                )
             if len(group["files"]) > top:
                 lines.append("      ... and %d more" % (len(group["files"]) - top))
         lines.append("")
@@ -692,13 +740,13 @@ def format_human(result, top=10):
             entry["deleted"] or 0,
         )
         suffix = (
-            " [%s]" % entry["generated_reason"]
+            " [%s]" % escape_display(entry["generated_reason"])
             if entry["generated_reason"]
             else ""
         )
         lines.append(
             "  %d. %s  %s  (%d lines)%s"
-            % (idx, entry["path"], counts, entry["lines"], suffix)
+            % (idx, escape_display(entry["path"]), counts, entry["lines"], suffix)
         )
 
     if result["generated"]:
@@ -707,7 +755,11 @@ def format_human(result, top=10):
         for entry in result["generated"]:
             lines.append(
                 "  - %s (%d lines, %s)"
-                % (entry["path"], entry["lines"], entry["reason"])
+                % (
+                    escape_display(entry["path"]),
+                    entry["lines"],
+                    escape_display(entry["reason"]),
+                )
             )
     return "\n".join(lines)
 
@@ -784,7 +836,7 @@ def main(argv=None):
             top=args.top,
         )
     except GitError as exc:
-        sys.stderr.write("review_preflight: " + str(exc) + "\n")
+        sys.stderr.write("review_preflight: " + escape_display(str(exc)) + "\n")
         return 2
 
     if args.json:

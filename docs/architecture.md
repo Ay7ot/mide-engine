@@ -21,7 +21,7 @@ are interchangeable execution surfaces; Mide is the system of record.
 | Editor adapters | `adapters/<editor>/` | Render the neutral source into each editor and register MCP (OpenCode, Claude Code) |
 | Memory MCP server | `mcp/mide-memory/server.py` | Exposes data + SQLite/FTS5 over MCP stdio |
 | CLI | `scripts/mide` + `scripts/mide_sync.py` | Idempotent setup, health, per-editor sync, git worktrees, repo protection |
-| Tests | `tests/` | Hermetic CLI, adapter (incl. OpenCode golden fixtures), Claude adapter + guard, MCP, and ruleset tests; run by CI |
+| Tests | `tests/` | Hermetic diff pre-flight, CLI, adapter (incl. OpenCode golden fixtures), Claude adapter + guard, MCP, runtime, evals self-check and ruleset tests; run by CI |
 | Templates | `templates/` | Seed files for a new data directory |
 | CI | `.github/workflows/ci.yml` | Syntax checks, tests, ruleset guard |
 | Branch protection | `.github/ruleset.json` | Source of truth for the `main` ruleset |
@@ -199,6 +199,7 @@ solo maintainer unblocked. See `CONTRIBUTING.md` and ADR
 `docs/decisions/2026-10-02-open-source-contributor-workflow-and-branch-protection.md`.
 
 CI (`.github/workflows/ci.yml`) runs the same tests a contributor can run
-locally: `tests/test_mide.sh`, `tests/test_adapters.py`,
-`tests/test_claude_sync.sh`, `tests/test_mcp.sh`, `tests/test_ruleset.py`, plus
+locally: `tests/test_mide.sh`, `tests/test_review_preflight.py`,
+`tests/test_adapters.py`, `tests/test_claude_sync.sh`, `tests/test_mcp.sh`,
+`tests/test_runtime.py`, `tests/test_evals.py`, `tests/test_ruleset.py`, plus
 syntax checks. The job is named `ci` and is the required status check.

@@ -29,7 +29,10 @@ standard three-viewport visual QA step.
    byte-identical copies are separated, duplicate groups, largest files, review
    load at 200 and 400 lines per sitting and split warnings. It works on a
    committed range (`--base ... --head ...`) or the working tree including
-   untracked files, and emits human text or JSON.
+   untracked files, and emits human text or JSON. Committed refs are pinned to
+   resolved OIDs for every git call, and staged-deletion recreations are
+   compared through git's own diff so EOL and clean/smudge filters follow git.
+   Human output escapes control and bidi characters in untrusted paths and refs.
 2. Run the pre-flight in `/review` before building the packet. A large-change
    warning goes to the user as a split or rewrite question. Duplicate copies
    are read once but every copy's path and role stays in scope; generated files
@@ -62,9 +65,11 @@ standard three-viewport visual QA step.
 
 ## Tradeoffs and risks
 
-- Generated and vendored classification is heuristic. `--include-generated`
-  overrides exclusion, and the output always lists what was excluded so a
-  misclassified source tree is visible.
+- Generated and vendored classification is heuristic. Common directory names
+  (`build`, `out`, `target`, `dist`, `vendor`, ...) are matched at any depth and
+  `--include-generated` overrides exclusion. The output lists what was excluded
+  and warns when common directory names matched, so a misclassified source tree
+  is visible; pass `--include-generated` to count it.
 - Byte-identical duplicate detection does not catch near-duplicates (one line
   different). The report shows largest files so a reviewer still sees a large
   near-copy.

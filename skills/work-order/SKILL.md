@@ -80,7 +80,7 @@ The builder infers implementation details from the repo, docs and tests. It retu
 ## Delegation notes
 - One writer per worktree. Name the worktree and the branch.
 - Give the builder the base SHA and the diff base.
-- Give the reviewer the head SHA, the work order and the raw verification output.
+- Give the reviewer the head SHA, the work order, the pre-flight output, the raw verification output, and any `TESTING.md` test map and visual QA report when present.
 - Give the tester the risk matrix and the environment constraints.
 - If the work order changes after work starts, record the change and re-review the delta.
 

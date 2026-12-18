@@ -341,6 +341,110 @@ with tempfile.TemporaryDirectory() as tmp:
           entries.get("link"))
 
 
+    check("JSON output omits the absolute local repository path", "root" not in data, sorted(data))
+
+
+print("test_review_preflight: duplicate reporting excludes generated copies")
+with tempfile.TemporaryDirectory() as tmp:
+    base = Path(tmp)
+    repo, env = init_repo(base)
+    write_lines(repo / "base.txt", 1, "base")
+    commit_all(repo, env, "base")
+    page = "".join("same %d\n" % i for i in range(10))
+    (repo / "src").mkdir()
+    (repo / "src" / "a.txt").write_text(page, encoding="utf-8")
+    (repo / "src" / "b.txt").write_text(page, encoding="utf-8")
+    (repo / "dist").mkdir()
+    (repo / "dist" / "c.txt").write_text(page, encoding="utf-8")
+    commit_all(repo, env, "copies")
+    proc = run_preflight(env, "--repo", str(repo), "--base", "HEAD~1", "--json")
+    data = parse_json(proc)
+    groups = data.get("duplicates", [])
+    check("mixed source/generated duplicate group counts only eligible sources",
+          len(groups) == 1
+          and len(groups[0]["files"]) == 2
+          and groups[0]["lines_total"] == 20
+          and groups[0]["lines_saved"] == 10
+          and data.get("generated_lines_excluded") == 10
+          and data.get("effective_lines") == 10,
+          (groups, data.get("generated_lines_excluded"), data.get("effective_lines")))
+    warning_text = " ".join(data.get("warnings", []))
+    check("generated directory heuristic is warned above the fold",
+          "generated/vendored directory names" in warning_text, data.get("warnings"))
+
+
+print("test_review_preflight: explicit --head and pinned commits")
+with tempfile.TemporaryDirectory() as tmp:
+    base = Path(tmp)
+    repo, env = init_repo(base)
+    write_lines(repo / "base.txt", 1, "base")
+    commit_all(repo, env, "base")
+    git(repo, env, "checkout", "-q", "-b", "feature")
+    write_lines(repo / "feature.txt", 5, "feature")
+    commit_all(repo, env, "feature")
+    feature_sha = git(repo, env, "rev-parse", "HEAD").stdout.strip()
+    git(repo, env, "checkout", "-q", "main")
+    proc = run_preflight(
+        env, "--repo", str(repo), "--base", "main", "--head", "feature", "--json"
+    )
+    data = parse_json(proc)
+    check("--base main --head feature reviews the feature commit, not checked-out HEAD",
+          proc.returncode == 0
+          and data.get("head") == feature_sha
+          and data.get("files_changed") == 1
+          and data.get("additions") == 5
+          and any(x["path"] == "feature.txt" and x["lines"] == 5 for x in data.get("largest", [])),
+          (data.get("head"), data.get("files_changed"), data.get("largest")))
+
+
+print("test_review_preflight: control characters are escaped in human output")
+with tempfile.TemporaryDirectory() as tmp:
+    base = Path(tmp)
+    repo, env = init_repo(base)
+    write_lines(repo / "base.txt", 1, "base")
+    commit_all(repo, env, "base")
+    evil = "evil-\x1b[31m-\u202e-\nline.txt"
+    (repo / evil).write_text("x\n", encoding="utf-8")
+    commit_all(repo, env, "escape")
+    proc = run_preflight(env, "--repo", str(repo), "--base", "HEAD~1", "--head", "HEAD")
+    check("human output escapes ESC, bidi and newline in paths",
+          proc.returncode == 0
+          and "\x1b" not in proc.stdout
+          and "\u202e" not in proc.stdout
+          and "\\x1b" in proc.stdout
+          and "\\u202e" in proc.stdout
+          and "\\nline.txt" in proc.stdout,
+          (proc.returncode, proc.stderr, proc.stdout))
+
+
+print("test_review_preflight: autocrlf staged deletion recreation")
+with tempfile.TemporaryDirectory() as tmp:
+    base = Path(tmp)
+    repo, env = init_repo(base)
+    git(repo, env, "config", "core.autocrlf", "true")
+    (repo / "f.txt").write_bytes(b"line1\r\nline2\r\n")
+    commit_all(repo, env, "base")
+    git(repo, env, "rm", "--cached", "-q", "f.txt")
+    proc = run_preflight(env, "--repo", str(repo), "--json")
+    data = parse_json(proc)
+    check("unchanged CRLF file after git rm --cached is not a modification",
+          proc.returncode == 0
+          and data.get("files_changed") == 0
+          and data.get("effective_lines") == 0,
+          (data.get("files_changed"), data.get("effective_lines"), data.get("largest")))
+    (repo / "f.txt").write_bytes(b"line1\r\nchanged\r\nadded\r\n")
+    proc = run_preflight(env, "--repo", str(repo), "--json")
+    data = parse_json(proc)
+    entries = {x["path"]: x for x in data.get("largest", [])}
+    check("modified CRLF recreation uses git-normalized line counts",
+          proc.returncode == 0
+          and data.get("files_changed") == 1
+          and data.get("additions") == 2
+          and data.get("deletions") == 1
+          and entries.get("f.txt", {}).get("status") == "M",
+          (data.get("additions"), data.get("deletions"), entries.get("f.txt")))
+
+
 print("test_review_preflight: no commits")
 with tempfile.TemporaryDirectory() as tmp:
     base = Path(tmp)
