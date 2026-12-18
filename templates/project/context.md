@@ -13,5 +13,5 @@ One-screen orientation for agents and humans.
 - Failure budget / on-call:
 - Owner / stakeholders:
 - PR review artifacts (enabled, publishing path, naming/commit convention):
-- Living artifacts (owner, source, refresh, last refreshed, stop condition):
+- Living artifacts (owner, purpose, source, refresh, last refreshed, freshness limit, stop condition):
 - Links (dashboards, docs):

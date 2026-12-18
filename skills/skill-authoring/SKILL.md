@@ -12,7 +12,8 @@ metadata:
   wrong tasks.
 - Splitting or merging skills.
 - An ephemeral artifact's prompt or layout worked well and should be
-  rerunnable; capture the reusable format and drop the one-off data.
+  rerunnable; follow `artifact-lifecycle`, capture the reusable format and drop
+  the one-off data.
 
 ## How skills get chosen
 Agents see only each skill's `description` until they decide to load it. The

@@ -36,8 +36,8 @@ design-decisions layout, and no project field for living-artifact ownership.
    refreshed, freshness limit and stop condition) and `skill-authoring` (save a
    reusable prompt or layout before discarding a one-off artifact).
 3. Add a living-artifacts line to the project context template and `/init-project`
-   guidance so projects record owner, source, refresh, last refreshed and stop
-   condition when they have one.
+   guidance so projects record owner, purpose, source, refresh, last refreshed,
+   freshness limit and stop condition when they have one.
 4. Keep the scope local and stdlib-only. No connector, daemon, cache, database
    or runtime job is added. A living artifact that needs refresh uses an
    existing scheduler or project routine and shows a last-refreshed value.

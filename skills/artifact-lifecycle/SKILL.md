@@ -74,7 +74,7 @@ living one, say so and handle the transition deliberately.
 ## Checklist
 - [ ] Classified ephemeral or living before building; stated the classification
 - [ ] Ephemeral artifact has an end action and a retirement note
-- [ ] Living artifact names owner, source, refresh path, last refreshed, freshness limit and stop condition
+- [ ] Living artifact names owner, purpose, source, refresh path, last refreshed, freshness limit and stop condition
 - [ ] One stable link/path; stale or failed refresh is visible, not hidden
 - [ ] Review brief, when used, pins its head SHA and is retired after merge
 - [ ] Design-decision artifact asks for a human pick; recommendation is not approval

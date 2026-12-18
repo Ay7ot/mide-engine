@@ -941,9 +941,14 @@ check("docs skills catalogue lists artifact-lifecycle",
           (ROOT / "docs/skills.md").read_text(encoding="utf-8").splitlines()))
 ctx_template = (ROOT / "templates/project/context.md").read_text(encoding="utf-8")
 check("project context template carries a living-artifacts field",
-      "Living artifacts (owner, source, refresh, last refreshed, stop condition):" in ctx_template)
+      "Living artifacts (owner, purpose, source, refresh, last refreshed, freshness limit, stop condition):" in ctx_template)
 check("init-project records living artifacts in context",
-      "living artifacts" in init_body_pa and "artifact-lifecycle" in init_body_pa)
+      "living artifacts" in init_body_pa and "artifact-lifecycle" in init_body_pa
+      and "purpose" in init_body_pa and "freshness limit" in init_body_pa)
+check("skill-authoring points back to artifact-lifecycle",
+      "`artifact-lifecycle`" in sa_body)
+check("artifact-lifecycle checklist names purpose for living artifacts",
+      "Living artifact names owner, purpose, source" in artifact_body)
 check("no current skill uses targets (pass-through below is exercised)", all("targets" not in s.fm for s in src.skills))
 with tempfile.TemporaryDirectory() as t:
     mide = Path(t)
