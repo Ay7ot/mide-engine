@@ -12,23 +12,26 @@ metadata:
 
 ## Review packet
 Confirm you have:
-1. The exact diff and changed-file list.
+1. The exact diff and changed-file list, plus the diff pre-flight output (effective size, generated files, duplicates, largest files).
 2. The plan, acceptance criteria, the system design block, the research evidence, and any approved architecture or ADR.
 3. The project rules that govern the changed paths.
 4. Raw verification output: tests, typecheck, lint, clean build, and CI status.
 5. The sensitive-path flags: auth, payments, PII or PHI, data or migrations, concurrency, build config, public APIs, dependencies, secrets, infrastructure, deployment.
+6. Any `TESTING.md` test map, visual QA report or pull request artifact named by the work order or packet. A test map and a visual report are navigation and claims, not raw evidence.
 
 If a piece is missing, say so. If a verification command is outside your allowlist, ask the lead to have the tester run it and pass the raw output. Do not guess at results.
 
 ## Scope first
 1. Pin the exact commit SHA. Get the change: the PR/branch diff against its base at that SHA, plus uncommitted work if the review runs before commit. That diff is the scope.
-2. For every changed hunk, read the **whole enclosing function** too. A bug in an
+2. **Size the diff before reading.** Use the pre-flight output in the packet, or run `python3 ~/Mide/scripts/review_preflight.py --repo . --base <base> --head <head>` where allowed. Read its effective review size, largest files, duplicate groups and warnings. If the change is large enough to split or rewrite smaller, say so first. Duplicate copies are read once, but each copy's path, role and wiring stays in scope. Generated, lock and vendored files are excluded from the effective size, not from scope when their generator, lock mode or vendored patch can change behavior.
+3. For every changed hunk, read the **whole enclosing function** too. A bug in an
    unchanged line of a touched function is in scope: the change re-exposes it or
    failed to fix it.
-3. Read the project's rule files (`AGENTS.md`, contributing guides, or the
+4. Read the project's rule files (`AGENTS.md`, contributing guides, or the
    editor's equivalent) that govern the changed paths.
-4. Read what the change was supposed to do: the plan, acceptance criteria, and
+5. Read what the change was supposed to do: the plan, acceptance criteria, and
    any approved architecture or ADR it implements.
+6. If a `TESTING.md` test map or visual QA report is present, read it to navigate and check its claims against the actual test files, raw command output and screenshots. A map that lists no pass results is not evidence of passing; a visual report without evidence paths is not proof of a layout fix.
 
 ## Method: independent passes
 Run each pass on its own and write candidates down before judging them. A
@@ -120,7 +123,9 @@ and any part of the scope you could not review (and why).
 
 ## Checklist
 - [ ] Head SHA pinned; exact diff gathered; enclosing functions, rules and plan read
+- [ ] Diff pre-flight read: effective size, largest files, duplicates, generated files, split warning
 - [ ] Review packet complete; verification evidence read or the gap stated
+- [ ] `TESTING.md` and visual QA claims, when present, checked against raw output and evidence
 - [ ] Every pass run, candidates written before judging
 - [ ] Semantic passes run: surfaces, data provenance, state matrix, cardinality, time, copy truth, optional fields, money/concurrency, system design
 - [ ] Requirements, acceptance criteria and approved architecture checked

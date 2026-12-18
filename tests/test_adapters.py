@@ -822,6 +822,21 @@ check("testing skill carries data provenance and copy truth",
           for x in ["data provenance", "copy truth"]))
 check("code-review skill has the cross-boundary pass",
       "Cross-boundary pass" in next(s for s in src.skills if s.name == "code-review").body)
+cr_skill_body = next(s for s in src.skills if s.name == "code-review").body
+check("code-review skill sizes the diff before reading",
+      "Size the diff before reading" in cr_skill_body and "review_preflight.py" in cr_skill_body
+      and "duplicate copies are read once" in cr_skill_body.lower())
+review_cmd_body = next(c for c in src.commands if c.name == "review").body
+check("review command runs diff pre-flight before the packet",
+      "review_preflight.py" in review_cmd_body
+      and "pre-flight output" in review_cmd_body
+      and "Pre-flight is triage, not review" in review_cmd_body)
+check("testing skill carries a test map and three-viewport visual QA",
+      all(x in test_body for x in ["TESTING.md", "test map", "phone", "tablet", "desktop",
+                                    "Visual QA at three viewports", "false positives"]))
+check("feature command carries test map and visual QA in verification",
+      all(x in next(c for c in src.commands if c.name == "feature").body
+          for x in ["TESTING.md", "three-viewport visual QA"]))
 pa_body = next(s for s in src.skills if s.name == "pr-artifacts").body
 check("pr-artifacts skill carries the extension, REST and MCP paths",
       all(x in pa_body for x in ["gh extension install github/gh-pr-artifact",
