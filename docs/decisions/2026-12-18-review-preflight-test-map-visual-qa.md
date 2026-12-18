@@ -26,8 +26,8 @@ standard three-viewport visual QA step.
 
 1. Add `scripts/review_preflight.py`, a read-only stdlib script. It reports
    effective review lines after lockfiles, generated/vendored trees and
-   byte-identical copies are separated, duplicate groups, largest files, rough
-   review sittings (200 to 400 lines each) and split warnings. It works on a
+   byte-identical copies are separated, duplicate groups, largest files, review
+   load at 200 and 400 lines per sitting and split warnings. It works on a
    committed range (`--base ... --head ...`) or the working tree including
    untracked files, and emits human text or JSON.
 2. Run the pre-flight in `/review` before building the packet. A large-change

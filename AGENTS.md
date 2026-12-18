@@ -14,6 +14,7 @@ a separate data directory (`$MIDE_DATA`, default `~/Mide/data`).
 | Path | Role |
 |---|---|
 | `PRINCIPLES.md` | Global engineering principles agents must follow |
+| `TESTING.md` | Test suite map; navigates, not evidence of passing |
 | `USER.example.md` | Template for the private operator profile (`<data>/USER.md`) |
 | `agents/*.md` | Editor-neutral agent definitions (lead + 7 subagents) |
 | `skills/*/SKILL.md` | Reusable task playbooks |

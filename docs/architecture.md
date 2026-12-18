@@ -95,10 +95,11 @@ design and its tradeoffs.
 8. **Review gate** → independent reviewer for every non-trivial change and every
    sensitive path; security too for auth, payments, PII or PHI, data or
    migrations, concurrency, build config, public APIs, dependencies, secrets,
-   infrastructure, or deployment. The reviewer gets a packet: diff and changed
-   files, plan and acceptance criteria, the system design block and research
-   evidence, raw verification output, CI status, project rules, and
-   sensitive-path flags. It may run its
+   infrastructure, or deployment. The reviewer gets a packet: the diff pre-flight
+   output, diff and changed files, plan and acceptance criteria, the system
+   design block and research evidence, raw verification output, CI status,
+   project rules, sensitive-path flags, any `TESTING.md` test map and visual QA
+   report when present. It may run its
    allowlisted verification commands; otherwise the tester runs them and passes
    the raw output. For an external or untrusted change, the tester or CI runs
    verification in a disposable environment and the reviewer judges the raw

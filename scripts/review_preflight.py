@@ -85,6 +85,11 @@ def run_git(repo, args):
     return proc.stdout
 
 
+def validate_ref(name, value):
+    if value is not None and (not value or value.startswith("-")):
+        raise GitError("%s must not start with '-' and must not be empty" % name)
+
+
 def parse_name_status(repo, diff_args):
     raw = run_git(
         repo,
@@ -92,6 +97,7 @@ def parse_name_status(repo, diff_args):
             "--no-pager",
             "diff",
             "--no-ext-diff",
+            "--no-textconv",
             "--no-color",
             "--find-renames",
             "--name-status",
@@ -152,6 +158,7 @@ def parse_numstat(repo, diff_args):
             "--no-pager",
             "diff",
             "--no-ext-diff",
+            "--no-textconv",
             "--no-color",
             "--find-renames",
             "--numstat",
@@ -220,7 +227,8 @@ def scan_worktree_file(root, rel):
         except OSError:
             return 0, False, None
         data = os.fsencode(target)
-        return 0, False, "sha256:" + hashlib.sha256(data).hexdigest()
+        symlink_lines = len(target.splitlines()) or (1 if target else 0)
+        return symlink_lines, False, "sha256:" + hashlib.sha256(data).hexdigest()
     if not stat.S_ISREG(st.st_mode):
         return 0, False, None
     digest = hashlib.sha256()
@@ -290,16 +298,18 @@ def plural(count, singular, plural_form=None):
 def analyse(repo, base=None, head=None, include_generated=False,
             max_lines=1000, sitting_lines=400, max_files=50, top=10):
     top = max(0, top)
+    validate_ref("--base", base)
+    validate_ref("--head", head)
     root = git_toplevel(repo)
     head_sha = git_head_sha(root, "HEAD")
     if base is None:
-        diff_args = ["HEAD"]
+        diff_args = ["HEAD", "--"]
         range_label = "working tree vs HEAD (" + head_sha[:12] + ")"
         committed = False
     else:
         head_ref = head or "HEAD"
         head_sha = git_head_sha(root, head_ref)
-        diff_args = [base + "..." + head_ref]
+        diff_args = [base + "..." + head_ref, "--"]
         range_label = base + "..." + head_ref + " (head " + head_sha[:12] + ")"
         committed = True
 
@@ -311,7 +321,7 @@ def analyse(repo, base=None, head=None, include_generated=False,
             "(%d vs %d)" % (len(changes), len(counts))
         )
 
-    blobs = ls_tree_blobs(root, head_sha) if committed else {}
+    blobs = ls_tree_blobs(root, head_sha)
     records = []
     for change, (added, deleted) in zip(changes, counts):
         binary = added is None or deleted is None
@@ -344,6 +354,18 @@ def analyse(repo, base=None, head=None, include_generated=False,
 
     if not committed:
         for path in list_untracked(root):
+            existing = next((r for r in records if r["path"] == path), None)
+            if existing is not None:
+                if existing["status"] == "D":
+                    try:
+                        current_hash = run_git(root, ["hash-object", "--", path]).decode(
+                            "ascii", "replace"
+                        ).strip()
+                    except GitError:
+                        current_hash = None
+                    if current_hash and blobs.get(path) == current_hash:
+                        records.remove(existing)
+                continue
             lines, binary, content_hash = scan_worktree_file(root, path)
             records.append(
                 {
@@ -351,7 +373,7 @@ def analyse(repo, base=None, head=None, include_generated=False,
                     "old_path": None,
                     "status": "A",
                     "added": None if binary else lines,
-                    "deleted": 0,
+                    "deleted": None if binary else 0,
                     "lines": 0 if binary else lines,
                     "binary": binary,
                     "hash": content_hash,
@@ -410,6 +432,7 @@ def analyse(repo, base=None, head=None, include_generated=False,
                 "lines_saved": saved,
             }
         )
+    duplicates = [group for group in duplicates if group["lines_saved"] > 0]
     duplicates.sort(key=lambda group: (-group["lines_saved"], -group["lines_total"], group["hash"]))
     duplicate_savings = sum(group["lines_saved"] for group in duplicates)
 
@@ -423,15 +446,14 @@ def analyse(repo, base=None, head=None, include_generated=False,
     )[:top]
 
     warnings = []
-    saved_groups = [g for g in duplicates if g["lines_saved"] > 0]
-    if saved_groups:
-        extra_copies = sum(len(g["files"]) - 1 for g in saved_groups)
+    if duplicates:
+        extra_copies = sum(len(g["files"]) - 1 for g in duplicates)
         warnings.append(
-            "%s of %s collapse; %d lines saved. Review the content once, but "
-            "check each copy's path and role."
+            "Duplicates: %s of %s; %d lines saved. Review the content once, "
+            "but check each copy's path and role."
             % (
                 plural(extra_copies, "duplicate copy", "duplicate copies"),
-                plural(len(saved_groups), "unique content", "unique contents"),
+                plural(len(duplicates), "unique content", "unique contents"),
                 duplicate_savings,
             )
         )
@@ -542,12 +564,15 @@ def format_human(result, top=10):
             )
         else:
             lines.append(
-                "Review load: %d to %d focused sittings (%d to %d lines each)"
+                "Review load: %d to %d sittings (at %d lines per sitting: %d; "
+                "at %d lines per sitting: %d)"
                 % (
                     sittings["min"],
                     sittings["max"],
-                    max(1, sittings["sitting_lines"] // 2),
                     sittings["sitting_lines"],
+                    sittings["min"],
+                    max(1, sittings["sitting_lines"] // 2),
+                    sittings["max"],
                 )
             )
     lines.append("")
@@ -564,10 +589,10 @@ def format_human(result, top=10):
         lines.append("Duplicates (review content once, check each path):")
         for group in result["duplicates"]:
             lines.append(
-                "  - %s: %d files, %d lines total, %d saved"
+                "  - %s: %s, %d lines total, %d saved"
                 % (
                     short_hash(group["hash"]),
-                    len(group["files"]),
+                    plural(len(group["files"]), "file"),
                     group["lines_total"],
                     group["lines_saved"],
                 )
@@ -614,6 +639,9 @@ def format_human(result, top=10):
 
 
 def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
     parser = argparse.ArgumentParser(
         description=(
             "Size a diff for review: effective lines, generated files, "

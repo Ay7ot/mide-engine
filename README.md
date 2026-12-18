@@ -486,6 +486,7 @@ only if you have not set your own.
 ```
 ~/Mide/
   PRINCIPLES.md          global engineering rules every agent follows
+  TESTING.md             map of the test suites and what each verifies
   USER.example.md        template for your private operator profile
   agents/                editor-neutral agent definitions (lead + 7 subagents)
   skills/<name>/         playbooks (SKILL.md)
@@ -566,7 +567,7 @@ approval, so what is reviewed is exactly what merges. Then it is squash-merged.
 
 CI runs `bash -n scripts/mide`, `python3 -m py_compile`, `tests/test_mide.sh`, `tests/test_review_preflight.py`, `tests/test_adapters.py`, `tests/test_claude_sync.sh`,
 `tests/test_mcp.sh`, `tests/test_runtime.py`, `tests/test_ruleset.py`, and `tests/test_evals.py`. Run the
-same tests locally before you push and CI should be green.
+same tests locally before you push and CI should be green. `TESTING.md` maps each suite; it navigates, the raw command output is the evidence.
 
 Maintainers apply protection changes with:
 

@@ -837,6 +837,23 @@ check("testing skill carries a test map and three-viewport visual QA",
 check("feature command carries test map and visual QA in verification",
       all(x in next(c for c in src.commands if c.name == "feature").body
           for x in ["TESTING.md", "three-viewport visual QA"]))
+lead_ref = " ".join((ROOT / "agents/lead.md").read_text(encoding="utf-8").split())
+reviewer_ref = " ".join((ROOT / "agents/reviewer.md").read_text(encoding="utf-8").split())
+feature_ref = " ".join(next(c for c in src.commands if c.name == "feature").body.split())
+arch_ref = " ".join((ROOT / "docs/architecture.md").read_text(encoding="utf-8").split())
+check("lead packet list carries pre-flight, test map and visual QA",
+      all(x in lead_ref for x in ["pre-flight output", "`TESTING.md` test map", "visual QA report"]))
+check("reviewer packet list carries pre-flight, test map and visual QA",
+      all(x in reviewer_ref for x in ["pre-flight output", "`TESTING.md` test map", "visual QA report"]))
+check("feature review step carries pre-flight, test map and visual QA",
+      all(x in feature_ref for x in ["pre-flight output", "`TESTING.md` test map", "visual QA report"]))
+check("architecture review gate carries pre-flight, test map and visual QA",
+      all(x in arch_ref for x in ["pre-flight", "`TESTING.md` test map", "visual QA report"]))
+check("root TESTING.md maps every CI suite",
+      all(x in (ROOT / "TESTING.md").read_text(encoding="utf-8")
+          for x in ["test_mide.sh", "test_review_preflight.py", "test_adapters.py",
+                    "test_claude_sync.sh", "test_mcp.sh", "test_runtime.py",
+                    "test_evals.py", "test_ruleset.py"]))
 pa_body = next(s for s in src.skills if s.name == "pr-artifacts").body
 check("pr-artifacts skill carries the extension, REST and MCP paths",
       all(x in pa_body for x in ["gh extension install github/gh-pr-artifact",

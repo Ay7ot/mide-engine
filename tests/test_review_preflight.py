@@ -220,6 +220,96 @@ with tempfile.TemporaryDirectory() as tmp:
           data.get("total_lines") == 21, data.get("total_lines"))
 
 
+print("test_review_preflight: sitting boundaries and pacing")
+with tempfile.TemporaryDirectory() as tmp:
+    base = Path(tmp)
+    repo, env = init_repo(base)
+    write_lines(repo / "base.txt", 1, "base")
+    commit_all(repo, env, "base")
+    write_lines(repo / "big.txt", 201, "big")
+    commit_all(repo, env, "large")
+    proc = run_preflight(env, "--repo", str(repo), "--base", "HEAD~1", "--json")
+    data = parse_json(proc)
+    check("201 effective lines gives 1 at 400 pace and 2 at 200 pace",
+          data.get("sittings") == {"min": 1, "max": 2, "sitting_lines": 400},
+          data.get("sittings"))
+    proc = run_preflight(env, "--repo", str(repo), "--base", "HEAD~1")
+    check("human output states both paces instead of 200 to 400 each",
+          proc.returncode == 0
+          and "at 400 lines per sitting: 1; at 200 lines per sitting: 2" in proc.stdout
+          and "lines each" not in proc.stdout,
+          proc.stdout)
+
+
+print("test_review_preflight: read-only refs and hostile paths")
+with tempfile.TemporaryDirectory() as tmp:
+    base = Path(tmp)
+    repo, env = init_repo(base)
+    (repo / "base.txt").write_text("base\n", encoding="utf-8")
+    commit_all(repo, env, "base")
+    inject = base / "INJECT"
+    proc = run_preflight(
+        env, "--repo", str(repo), "--base=--output=" + str(inject)
+    )
+    check("option-like --base is rejected",
+          proc.returncode == 2 and "must not start with" in proc.stderr,
+          (proc.returncode, proc.stderr))
+    check("option-like --base writes nothing",
+          not inject.exists()
+          and (repo / "base.txt").read_text(encoding="utf-8") == "base\n",
+          list(base.iterdir()))
+    proc = run_preflight(env, "--repo", str(repo), "--base", "-x")
+    check("leading-dash --base is rejected", proc.returncode == 2, proc.returncode)
+
+    write_lines(repo / "src" / "copy.js", 5, "copy")
+    write_lines(repo / "dist" / "copy.js", 5, "copy")
+    os.symlink("target.txt", repo / "link")
+    bad = os.path.join(os.fsencode(str(repo)), b"bad-\xff-name.txt")
+    with open(bad, "wb") as handle:
+        handle.write(b"x\n")
+    commit_all(repo, env, "edge")
+
+    proc = run_preflight(env, "--repo", str(repo), "--base", "HEAD~1", "--json")
+    data = parse_json(proc)
+    check("generated/source identical copy is not reported as a duplicate saving",
+          data.get("duplicates") == [] and data.get("duplicate_lines_saved") == 0,
+          data.get("duplicates"))
+    check("source and untracked symlink line counts match",
+          any(x["path"] == "src/copy.js" and x["lines"] == 5 for x in data.get("largest", []))
+          and any(x["path"] == "link" and x["lines"] == 1 and x["added"] == 1
+                  for x in data.get("largest", [])),
+          data.get("largest"))
+    proc = run_preflight(env, "--repo", str(repo), "--base", "HEAD~1")
+    check("human output survives a non-UTF-8 filename",
+          proc.returncode == 0 and "bad-" in proc.stdout and "Traceback" not in proc.stderr,
+          (proc.returncode, proc.stderr, proc.stdout[-500:]))
+
+    os.symlink("target2.txt", repo / "link2")
+    proc = run_preflight(env, "--repo", str(repo), "--json")
+    data = parse_json(proc)
+    check("untracked symlink reports one line like a committed symlink",
+          proc.returncode == 0
+          and any(x["path"] == "link2" and x["lines"] == 1 and x["added"] == 1
+                  for x in data.get("largest", [])),
+          data.get("largest"))
+
+
+print("test_review_preflight: staged deletion recreated in the worktree")
+with tempfile.TemporaryDirectory() as tmp:
+    base = Path(tmp)
+    repo, env = init_repo(base)
+    write_lines(repo / "same.txt", 2, "same")
+    commit_all(repo, env, "base")
+    git(repo, env, "rm", "--cached", "-q", "same.txt")
+    proc = run_preflight(env, "--repo", str(repo), "--json")
+    data = parse_json(proc)
+    check("same path recreated after git rm --cached is not double counted",
+          proc.returncode == 0
+          and data.get("files_changed") == 0
+          and data.get("total_lines") == 0,
+          (data.get("files_changed"), data.get("total_lines"), data.get("largest")))
+
+
 print("test_review_preflight: no commits")
 with tempfile.TemporaryDirectory() as tmp:
     base = Path(tmp)
