@@ -11,6 +11,7 @@ is the skill's frontmatter description and its `When to use` section.
 |---|---|
 | `api-design` | creating or extending HTTP/REST, GraphQL, RPC, or internal service APIs |
 | `architecture-analysis` | designing or evaluating a system, component, API, or significant change |
+| `artifact-lifecycle` | deciding whether a generated report, dashboard, prototype, review brief or tracker is ephemeral or living, setting its owner, refresh and retirement, or saving a reusable artifact layout |
 | `backend-architecture` | planning or reviewing backend work |
 | `code-review` | reviewing a diff, branch, PR or files written by someone else |
 | `database-design` | creating or modifying tables, collections, or data models |

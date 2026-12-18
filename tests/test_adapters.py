@@ -909,6 +909,48 @@ check("work-order skill carries the Review artifacts row and template line",
       "Review artifacts" in wo_body and "Review artifacts:" in wo_body)
 check("lead work order names the review artifacts row",
       "the review artifacts:" in by_name["lead"].body)
+artifact_skill = next(s for s in src.skills if s.name == "artifact-lifecycle")
+artifact_body = artifact_skill.body
+artifact_refs = {p.name: p.read_text(encoding="utf-8") for _, p in artifact_skill.files}
+check("artifact-lifecycle skill carries ephemeral/living, retirement and reuse rules",
+      all(x in artifact_body for x in ["How long will this artifact remain relevant?",
+                                       "Ephemeral", "Living", "owner", "refresh",
+                                       "Last refreshed", "retire", "Before discarding",
+                                       "prompt or layout", "review-brief.md",
+                                       "design-decisions.md", "living-artifact.md"]))
+check("artifact-lifecycle review brief template pins head, pr-artifacts and retire after merge",
+      all(x in artifact_refs.get("review-brief.md", "")
+          for x in ["Head SHA", "`pr-artifacts`", "--commit", "retire after merge"]))
+check("artifact-lifecycle design-decisions template asks for a human pick",
+      "Human pick" in artifact_refs.get("design-decisions.md", "")
+      and "recommendation is not approval" in artifact_refs.get("design-decisions.md", ""))
+check("artifact-lifecycle living-artifact template carries every metadata field",
+      all(x in artifact_refs.get("living-artifact.md", "")
+          for x in ["Owner:", "Purpose:", "Source:", "Refresh:",
+                    "Last refreshed:", "Freshness limit:", "Stop condition:"]))
+check("pr-artifacts cross-references artifact-lifecycle and review briefs",
+      all(x in pa_body for x in ["A reviewer with little context needs a review brief",
+                                 "use `artifact-lifecycle` for the brief layout"]))
+doc_body = next(s for s in src.skills if s.name == "documentation").body
+check("documentation carries the living-artifact rule",
+      "artifact-lifecycle" in doc_body and "owner, purpose, source" in doc_body
+      and "last refreshed" in doc_body and "freshness limit" in doc_body)
+sa_body = next(s for s in src.skills if s.name == "skill-authoring").body
+check("skill-authoring captures reusable prompts from one-off artifacts",
+      "ephemeral artifact" in sa_body.lower() and "reusable format" in sa_body.lower())
+check("docs skills catalogue lists artifact-lifecycle",
+      any(line.startswith("| `artifact-lifecycle` |") for line in
+          (ROOT / "docs/skills.md").read_text(encoding="utf-8").splitlines()))
+ctx_template = (ROOT / "templates/project/context.md").read_text(encoding="utf-8")
+check("project context template carries a living-artifacts field",
+      "Living artifacts (owner, purpose, source, refresh, last refreshed, freshness limit, stop condition):" in ctx_template)
+check("init-project records living artifacts in context",
+      "living artifacts" in init_body_pa and "artifact-lifecycle" in init_body_pa
+      and "purpose" in init_body_pa and "freshness limit" in init_body_pa)
+check("skill-authoring points back to artifact-lifecycle",
+      "`artifact-lifecycle`" in sa_body)
+check("artifact-lifecycle checklist names purpose for living artifacts",
+      "Living artifact names owner, purpose, source" in artifact_body)
 check("no current skill uses targets (pass-through below is exercised)", all("targets" not in s.fm for s in src.skills))
 with tempfile.TemporaryDirectory() as t:
     mide = Path(t)

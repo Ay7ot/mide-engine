@@ -10,14 +10,19 @@ metadata:
 - A pull request needs evidence a diff cannot show: before/after screenshots,
   performance analysis, an architecture diagram, a code tour or a verification
   report.
+- A reviewer with little context needs a review brief for a batch of changes;
+  use `artifact-lifecycle` for the brief layout and retirement rule, then
+  publish it here.
 - The work order has a Review artifacts row, or a review packet refers to
   artifacts on a PR.
 - An agent or workflow should publish to, list or inspect evidence on a GitHub
   pull request's **Artifacts** tab.
 
-Not for: GitHub Actions workflow artifacts (downloadable build outputs), PR
-comments, PR descriptions, or repository files. Do not add generated artifact
-sources to the repository unless the project deliberately keeps them there.
+Not for: artifact lifecycle classification, living artifacts and review brief
+layouts (`artifact-lifecycle`), GitHub Actions workflow artifacts (downloadable
+build outputs), PR comments, PR descriptions, or repository files. Do not add
+generated artifact sources to the repository unless the project deliberately
+keeps them there.
 
 ## How artifacts work
 - An artifact is a Markdown (`generic`) or self-contained HTML (`embedded_html`)
@@ -152,6 +157,8 @@ shape the extension uses:
   upload-grant flow and need `contents: write` and `pull-requests: write`.
 
 ## Safety and failure rules
+- Classify and retire the artifact with `artifact-lifecycle`; review briefs
+  pin their head SHA and are retired after merge.
 - Publishing, editing and deleting write shared content. Confirm the target,
   name, body and attachments first; never edit another user's artifact unless
   explicitly asked. Deletion is irreversible.
