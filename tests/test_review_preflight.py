@@ -255,7 +255,7 @@ with tempfile.TemporaryDirectory() as tmp:
           proc.returncode == 2 and "must not start with" in proc.stderr,
           (proc.returncode, proc.stderr))
     check("option-like --base writes nothing",
-          not inject.exists()
+          not any(p.name.startswith("INJECT") for p in base.iterdir())
           and (repo / "base.txt").read_text(encoding="utf-8") == "base\n",
           list(base.iterdir()))
     proc = run_preflight(env, "--repo", str(repo), "--base", "-x")
@@ -264,6 +264,7 @@ with tempfile.TemporaryDirectory() as tmp:
     write_lines(repo / "src" / "copy.js", 5, "copy")
     write_lines(repo / "dist" / "copy.js", 5, "copy")
     os.symlink("target.txt", repo / "link")
+    os.symlink("a\rb", repo / "crsym")
     bad = os.path.join(os.fsencode(str(repo)), b"bad-\xff-name.txt")
     with open(bad, "wb") as handle:
         handle.write(b"x\n")
@@ -277,7 +278,8 @@ with tempfile.TemporaryDirectory() as tmp:
     check("source and untracked symlink line counts match",
           any(x["path"] == "src/copy.js" and x["lines"] == 5 for x in data.get("largest", []))
           and any(x["path"] == "link" and x["lines"] == 1 and x["added"] == 1
-                  for x in data.get("largest", [])),
+                  for x in data.get("largest", []))
+          and any(x["path"] == "crsym" and x["lines"] == 1 for x in data.get("largest", [])),
           data.get("largest"))
     proc = run_preflight(env, "--repo", str(repo), "--base", "HEAD~1")
     check("human output survives a non-UTF-8 filename",
@@ -285,11 +287,14 @@ with tempfile.TemporaryDirectory() as tmp:
           (proc.returncode, proc.stderr, proc.stdout[-500:]))
 
     os.symlink("target2.txt", repo / "link2")
+    os.symlink("a\rb", repo / "crsym2")
     proc = run_preflight(env, "--repo", str(repo), "--json")
     data = parse_json(proc)
     check("untracked symlink reports one line like a committed symlink",
           proc.returncode == 0
           and any(x["path"] == "link2" and x["lines"] == 1 and x["added"] == 1
+                  for x in data.get("largest", []))
+          and any(x["path"] == "crsym2" and x["lines"] == 1
                   for x in data.get("largest", [])),
           data.get("largest"))
 
@@ -308,6 +313,32 @@ with tempfile.TemporaryDirectory() as tmp:
           and data.get("files_changed") == 0
           and data.get("total_lines") == 0,
           (data.get("files_changed"), data.get("total_lines"), data.get("largest")))
+
+with tempfile.TemporaryDirectory() as tmp:
+    base = Path(tmp)
+    repo, env = init_repo(base)
+    (repo / "f.txt").write_text("line1\nline2\n", encoding="utf-8")
+    os.symlink("target.txt", repo / "link")
+    commit_all(repo, env, "base")
+    git(repo, env, "rm", "--cached", "-q", "f.txt", "link")
+    (repo / "f.txt").write_text("line1\nchanged\nadded\n", encoding="utf-8")
+    proc = run_preflight(env, "--repo", str(repo), "--json", "--top", "20")
+    data = parse_json(proc)
+    entries = {x["path"]: x for x in data.get("largest", [])}
+    check("modified recreation after git rm --cached counts as a modification",
+          proc.returncode == 0
+          and data.get("files_changed") == 1
+          and data.get("additions") == 2
+          and data.get("deletions") == 1
+          and data.get("total_lines") == 3
+          and data.get("effective_lines") == 3
+          and entries.get("f.txt", {}).get("status") == "M"
+          and entries.get("f.txt", {}).get("lines") == 3,
+          (data.get("files_changed"), data.get("additions"),
+           data.get("deletions"), entries.get("f.txt")))
+    check("unchanged symlink recreation after git rm --cached is not a deletion",
+          "link" not in entries and data.get("files_changed") == 1,
+          entries.get("link"))
 
 
 print("test_review_preflight: no commits")

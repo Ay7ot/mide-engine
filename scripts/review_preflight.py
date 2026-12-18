@@ -12,6 +12,7 @@ the changed code.
 """
 
 import argparse
+import difflib
 import hashlib
 import json
 import os
@@ -214,6 +215,47 @@ def ls_tree_blobs(repo, ref):
     return blobs
 
 
+def newline_lines(data):
+    """Split on LF only, keeping line endings so newline changes count."""
+    if not data:
+        return []
+    parts = data.split(b"\n")
+    lines = [part + b"\n" for part in parts[:-1]]
+    if parts[-1]:
+        lines.append(parts[-1])
+    return lines
+
+
+def diff_line_counts(old_data, new_data):
+    matcher = difflib.SequenceMatcher(
+        None, newline_lines(old_data), newline_lines(new_data), autojunk=False
+    )
+    added = deleted = 0
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag in ("replace", "delete"):
+            deleted += i2 - i1
+        if tag in ("replace", "insert"):
+            added += j2 - j1
+    return added, deleted
+
+
+def read_worktree_bytes(root, rel):
+    full = os.path.join(root, rel)
+    try:
+        st = os.lstat(full)
+    except OSError:
+        return None
+    try:
+        if stat.S_ISLNK(st.st_mode):
+            return os.fsencode(os.readlink(full))
+        if stat.S_ISREG(st.st_mode):
+            with open(full, "rb") as handle:
+                return handle.read()
+    except OSError:
+        return None
+    return None
+
+
 def scan_worktree_file(root, rel):
     """Return (line_count, binary, content_hash) for a worktree path."""
     full = os.path.join(root, rel)
@@ -227,8 +269,7 @@ def scan_worktree_file(root, rel):
         except OSError:
             return 0, False, None
         data = os.fsencode(target)
-        symlink_lines = len(target.splitlines()) or (1 if target else 0)
-        return symlink_lines, False, "sha256:" + hashlib.sha256(data).hexdigest()
+        return len(newline_lines(data)), False, "sha256:" + hashlib.sha256(data).hexdigest()
     if not stat.S_ISREG(st.st_mode):
         return 0, False, None
     digest = hashlib.sha256()
@@ -357,14 +398,47 @@ def analyse(repo, base=None, head=None, include_generated=False,
             existing = next((r for r in records if r["path"] == path), None)
             if existing is not None:
                 if existing["status"] == "D":
-                    try:
-                        current_hash = run_git(root, ["hash-object", "--", path]).decode(
-                            "ascii", "replace"
-                        ).strip()
-                    except GitError:
-                        current_hash = None
-                    if current_hash and blobs.get(path) == current_hash:
-                        records.remove(existing)
+                    old_obj = blobs.get(path)
+                    old_data = None
+                    if old_obj:
+                        try:
+                            old_data = run_git(root, ["cat-file", "blob", old_obj])
+                        except GitError:
+                            old_data = None
+                    new_data = read_worktree_bytes(root, path)
+                    if old_data is not None and new_data is not None:
+                        if old_data == new_data:
+                            records.remove(existing)
+                        else:
+                            binary = (
+                                b"\0" in old_data[:8192]
+                                or b"\0" in new_data[:8192]
+                            )
+                            content_hash = "sha256:" + hashlib.sha256(new_data).hexdigest()
+                            if binary:
+                                existing.update(
+                                    {
+                                        "status": "M",
+                                        "added": None,
+                                        "deleted": None,
+                                        "lines": 0,
+                                        "binary": True,
+                                        "hash": content_hash,
+                                    }
+                                )
+                            else:
+                                added, deleted = diff_line_counts(old_data, new_data)
+                                existing.update(
+                                    {
+                                        "status": "M",
+                                        "old_path": None,
+                                        "added": added,
+                                        "deleted": deleted,
+                                        "lines": added + deleted,
+                                        "binary": False,
+                                        "hash": content_hash,
+                                    }
+                                )
                 continue
             lines, binary, content_hash = scan_worktree_file(root, path)
             records.append(
@@ -597,7 +671,7 @@ def format_human(result, top=10):
                     group["lines_saved"],
                 )
             )
-            shown = group["files"][:top] if top else group["files"]
+            shown = group["files"][:top]
             for member in shown:
                 suffix = (
                     " [%s]" % member["generated_reason"]
@@ -605,7 +679,7 @@ def format_human(result, top=10):
                     else ""
                 )
                 lines.append("      %s (%d lines)%s" % (member["path"], member["lines"], suffix))
-            if top and len(group["files"]) > top:
+            if len(group["files"]) > top:
                 lines.append("      ... and %d more" % (len(group["files"]) - top))
         lines.append("")
 
