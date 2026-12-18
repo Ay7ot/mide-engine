@@ -14,6 +14,7 @@ a separate data directory (`$MIDE_DATA`, default `~/Mide/data`).
 | Path | Role |
 |---|---|
 | `PRINCIPLES.md` | Global engineering principles agents must follow |
+| `TESTING.md` | Test suite map; navigates, not evidence of passing |
 | `USER.example.md` | Template for the private operator profile (`<data>/USER.md`) |
 | `agents/*.md` | Editor-neutral agent definitions (lead + 7 subagents) |
 | `skills/*/SKILL.md` | Reusable task playbooks |
@@ -23,6 +24,7 @@ a separate data directory (`$MIDE_DATA`, default `~/Mide/data`).
 | `scripts/mide_sync.py` | `mide sync` / `mide health` entry point that runs the adapters |
 | `mcp/mide-memory/server.py` | Stdlib-only MCP server over stdio |
 | `scripts/mide` | Bootstrap / health / sync / worktree / repo-protect / runtime CLI |
+| `scripts/review_preflight.py` | Read-only diff pre-flight: effective size, generated files, duplicates, split warning |
 | `runtime/` | Autonomous runtime: store, policy, tick, observers, executor, job kinds, digest |
 | `scripts/mide_runtime.py` | `mide runtime` entry point (stdlib Python) |
 | `adapters/claude/hooks/mide_guard.py` | PreToolUse guard enforcing agent bash/edit allowlists in Claude Code |
@@ -38,6 +40,7 @@ a separate data directory (`$MIDE_DATA`, default `~/Mide/data`).
 
 ```sh
 bash tests/test_mide.sh          # CLI tests
+python3 tests/test_review_preflight.py  # diff pre-flight tests
 python3 tests/test_adapters.py  # neutral source, shared layer, OpenCode golden + install
 bash tests/test_claude_sync.sh  # Claude Code adapter + guard tests
 bash tests/test_mcp.sh          # MCP server tests

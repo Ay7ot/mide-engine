@@ -39,6 +39,25 @@ Before writing tests, list the rows that can fail:
 
 For each row, write the observable outcome and the test that proves it. A row with no test is a coverage gap you must report.
 
+## Test map (`TESTING.md`)
+For a large or generated change (roughly above 400 effective lines, or whenever the plan or review asks), give the reviewer a short map before the test files:
+
+- each suite and the exact command to run it
+- what behavior each suite verifies, including fixtures and data types
+- what is deliberately not covered or mocked out
+- prerequisites and environment needs
+
+Keep it short, around 30 to 50 lines. Put it in the change as `TESTING.md` when the project keeps it in the repository, or publish the same content as a pull request artifact when it does not. Update it when tests change, and make every command in it work from a clean checkout. The map navigates; it is not evidence of passing. Never record a pass result in it as proof: run the commands and report raw output separately.
+
+## Visual QA at three viewports
+For a user-visible web UI change, verify the running app at three widths: phone (about 390px), tablet (about 820px) and desktop (about 1440px), or the project's own breakpoints. Use `agent-browser` or `gstack` when available, following that skill.
+
+1. Start the app in a safe disposable environment as in "Run it for real".
+2. Capture each changed route at all three widths. When the claim is "nothing changed", capture the baseline from the base commit in a separate worktree and compare.
+3. Compare layout, not just presence: overlapping or clipped controls, horizontal scroll, unreadable labels, contrast, tap targets and content that overflows.
+4. When subagents are available, give each viewport to an independent critic and have a coordinator filter false positives and confirm findings. A single agent pass is acceptable when they are not.
+5. Report viewport, route, expected, observed and the evidence path, and read the screenshots back before claiming a defect. Screenshots prove layout only; still exercise the changed flow once.
+
 ## Test behavior, not source text
 A test that reads a source file and matches strings proves the text exists, not that the behavior is right. It passes on a broken implementation and fails on a correct refactor. Use source-pin tests only for wiring and security invariants, such as "this route calls the guard before the mutation". Logic, money, time, state, copy and cardinality need behavioral tests through the real interface.
 
@@ -85,6 +104,8 @@ is missing instead of claiming it works.
 - Command run: `npm test`
 - Result: 42 passed, 0 failed
 - Acceptance criteria: each criterion -> PASS/FAIL with command evidence
+- Test map: `TESTING.md` path or artifact name and commit OID, when one was produced
+- Visual QA: viewports, routes, evidence paths, findings
 - Coverage gaps: list of risky behaviors untested
 
 ## Checklist
@@ -95,6 +116,8 @@ is missing instead of claiming it works.
 - [ ] Edge cases covered (boundaries, invalid input)
 - [ ] Tests isolated and deterministic
 - [ ] Acceptance criteria verified with evidence
+- [ ] Large or generated change has a short `TESTING.md` or PR artifact test map that matches the real commands
+- [ ] User-visible web change checked at phone, tablet and desktop widths with evidence, or the gap stated
 - [ ] Environment proven safe (no production/shared data, test-mode keys, messaging off) before running the app
 - [ ] User-visible changes exercised in the running app, or the gap stated
 - [ ] Verification gaps stated explicitly (missing env/command)

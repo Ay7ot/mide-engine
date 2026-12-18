@@ -246,10 +246,16 @@ concurrency, build config, public APIs, dependencies, secrets, infrastructure,
 or deployment. The review is per mergeable change and pinned to the exact head
 SHA; if a commit lands after the review, the delta is re-reviewed before merge.
 One branch-level review does not cover PRs created later from the same branch.
-The reviewer gets a review packet: the head SHA, the diff and changed files, the
-work order and acceptance criteria, the system design block and research
-evidence, raw test/typecheck/lint/clean-build/CI output, the project rules, and
-the sensitive-path flags. It may run the
+Before review, the lead runs `scripts/review_preflight.py` on the diff: it reports
+effective review size after generated, lock, vendored and duplicate files are
+separated, byte-identical copies, largest files and split warnings. For large or
+generated changes the `testing` skill adds a `TESTING.md` test map; for
+user-visible web changes it adds a three-viewport visual QA pass. The reviewer
+gets a review packet: the head SHA, the pre-flight output, the diff and changed
+files, the work order and acceptance criteria, the system design block and
+research evidence, raw test/typecheck/lint/clean-build/CI output, the project
+rules, the sensitive-path flags, and any `TESTING.md` test map and visual QA
+report when present. It may run the
 verification commands in its allowlist; if a command is not permitted, the
 tester runs it and passes the raw output. It runs the `code-review` passes,
 including a cross-boundary pass and the semantic passes: surface inventory, data
@@ -481,13 +487,14 @@ only if you have not set your own.
 ```
 ~/Mide/
   PRINCIPLES.md          global engineering rules every agent follows
+  TESTING.md             map of the test suites and what each verifies
   USER.example.md        template for your private operator profile
   agents/                editor-neutral agent definitions (lead + 7 subagents)
   skills/<name>/         playbooks (SKILL.md)
   commands/              slash-command workflows
   adapters/              common.py (shared layer) + one folder per editor
   mcp/mide-memory/  the stdlib MCP server
-  scripts/               mide (CLI), mide_sync.py (sync/health), mide_runtime.py (runtime entry)
+  scripts/               mide (CLI), mide_sync.py (sync/health), mide_runtime.py (runtime entry), review_preflight.py (diff triage)
   runtime/               autonomous runtime: store, policy, tick, observers, executor, jobs, digest
   templates/             seeds for a new data directory
   tests/                 hermetic tests run by CI (+ golden fixtures)
@@ -559,9 +566,9 @@ gh pr create --fill
 A maintainer reviews and approves. On approval, any new push dismisses the
 approval, so what is reviewed is exactly what merges. Then it is squash-merged.
 
-CI runs `bash -n scripts/mide`, `python3 -m py_compile`, `tests/test_mide.sh`, `tests/test_adapters.py`, `tests/test_claude_sync.sh`,
+CI runs `bash -n scripts/mide`, `python3 -m py_compile`, `tests/test_mide.sh`, `tests/test_review_preflight.py`, `tests/test_adapters.py`, `tests/test_claude_sync.sh`,
 `tests/test_mcp.sh`, `tests/test_runtime.py`, `tests/test_ruleset.py`, and `tests/test_evals.py`. Run the
-same tests locally before you push and CI should be green.
+same tests locally before you push and CI should be green. `TESTING.md` maps each suite; it navigates, the raw command output is the evidence.
 
 Maintainers apply protection changes with:
 

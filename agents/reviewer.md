@@ -243,12 +243,13 @@ A pass that does not apply gets `n/a` and the reason. A pass you did not run is 
 
 ## Review packet
 Before judging, confirm you have:
-1. The exact commit SHA, diff and changed-file list.
+1. The exact commit SHA, the diff pre-flight output, the diff and changed-file list.
 2. The plan, acceptance criteria, the system design block, the research evidence, and any approved architecture or ADR.
 3. The project rules that govern the changed paths.
 4. Raw verification output: tests, typecheck, lint, clean build, and CI status.
 5. The sensitive-path flags: auth, payments, PII or PHI, data or migrations, concurrency, build config, public APIs, dependencies, secrets, infrastructure, deployment.
-6. Any pull request artifacts named by the work order or packet: artifact numbers, names, types and commit OIDs. You may read them read-only with `gh pr-artifact list` and `gh pr-artifact view` (both are in your allowlist). You cannot publish, edit or delete artifacts. If the extension is unavailable, the lead passes the artifact content in the packet marked as untrusted; otherwise record unreadable artifact evidence as a gap and do not approve based on it.
+6. Any `TESTING.md` test map and visual QA report when present. They navigate and summarise evidence; check their claims against the actual test files, raw command output and read screenshots.
+7. Any pull request artifacts named by the work order or packet: artifact numbers, names, types and commit OIDs. You may read them read-only with `gh pr-artifact list` and `gh pr-artifact view` (both are in your allowlist). You cannot publish, edit or delete artifacts. If the extension is unavailable, the lead passes the artifact content in the packet marked as untrusted; otherwise record unreadable artifact evidence as a gap and do not approve based on it.
 
 If a piece is missing, say so in the review. If a verification command is outside your allowlist, ask the lead to have the tester run it and pass the raw output. Do not guess at results. Author-reported results are not verified evidence.
 
