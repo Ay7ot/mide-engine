@@ -32,9 +32,9 @@ design-decisions layout, and no project field for living-artifact ownership.
    artifact requirements, security and retirement rules, plus three reference
    templates: `review-brief.md`, `design-decisions.md` and `living-artifact.md`.
 2. Cross-reference from `pr-artifacts` (GitHub publication mechanics stay
-   there), `documentation` (living docs need owner, source, refresh, last
-   refreshed, freshness limit and stop condition) and `skill-authoring` (save a
-   reusable prompt or layout before discarding a one-off artifact).
+   there), `documentation` (living docs need owner, purpose, source, refresh,
+   last refreshed, freshness limit and stop condition) and `skill-authoring`
+   (save a reusable prompt or layout before discarding a one-off artifact).
 3. Add a living-artifacts line to the project context template and `/init-project`
    guidance so projects record owner, purpose, source, refresh, last refreshed,
    freshness limit and stop condition when they have one.

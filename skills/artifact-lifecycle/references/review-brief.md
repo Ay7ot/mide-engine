@@ -2,8 +2,9 @@
 
 Use for a batch of changes or a pull request where the reviewer is new to the
 area or lacks the session context. Publish it on the pull request with the
-`pr-artifacts` skill (pin `--commit <full head OID>`) or post it as a project
-artifact. Retire it after the batch merges or is abandoned.
+`pr-artifacts` skill (pin `--commit <full head OID>`), or keep it in the project
+workspace outside the tracked change and link it from the review packet. Retire
+it after the batch merges or is abandoned.
 
 ## Template
 

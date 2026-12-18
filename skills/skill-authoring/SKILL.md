@@ -70,5 +70,5 @@ words a task would actually use, the skill will be skipped.
 - [ ] Body has When to use, procedure, rules, checklist
 - [ ] Editor-neutral; references real tools and skills
 - [ ] Frontmatter valid; name matches directory; renames added if needed
-- [ ] Reusable prompt or layout captured from a one-off artifact, with one-off data removed
+- [ ] When the skill came from a one-off artifact: reusable prompt or layout captured, one-off data removed
 - [ ] Tests pass; trigger check done; synced to editors

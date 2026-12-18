@@ -918,21 +918,23 @@ check("artifact-lifecycle skill carries ephemeral/living, retirement and reuse r
                                        "Last refreshed", "retire", "Before discarding",
                                        "prompt or layout", "review-brief.md",
                                        "design-decisions.md", "living-artifact.md"]))
-check("artifact-lifecycle review brief template pins head and retires after merge",
-      "Head SHA" in artifact_refs.get("review-brief.md", "")
-      and "retire after merge" in artifact_refs.get("review-brief.md", ""))
+check("artifact-lifecycle review brief template pins head, pr-artifacts and retire after merge",
+      all(x in artifact_refs.get("review-brief.md", "")
+          for x in ["Head SHA", "`pr-artifacts`", "--commit", "retire after merge"]))
 check("artifact-lifecycle design-decisions template asks for a human pick",
       "Human pick" in artifact_refs.get("design-decisions.md", "")
       and "recommendation is not approval" in artifact_refs.get("design-decisions.md", ""))
-check("artifact-lifecycle living-artifact template carries metadata fields",
+check("artifact-lifecycle living-artifact template carries every metadata field",
       all(x in artifact_refs.get("living-artifact.md", "")
-          for x in ["Owner:", "Source:", "Refresh:", "Last refreshed:", "Stop condition:"]))
+          for x in ["Owner:", "Purpose:", "Source:", "Refresh:",
+                    "Last refreshed:", "Freshness limit:", "Stop condition:"]))
 check("pr-artifacts cross-references artifact-lifecycle and review briefs",
-      "artifact-lifecycle" in pa_body and "review brief" in pa_body.lower())
+      all(x in pa_body for x in ["A reviewer with little context needs a review brief",
+                                 "use `artifact-lifecycle` for the brief layout"]))
 doc_body = next(s for s in src.skills if s.name == "documentation").body
 check("documentation carries the living-artifact rule",
-      "artifact-lifecycle" in doc_body and "last refreshed" in doc_body
-      and "freshness limit" in doc_body)
+      "artifact-lifecycle" in doc_body and "owner, purpose, source" in doc_body
+      and "last refreshed" in doc_body and "freshness limit" in doc_body)
 sa_body = next(s for s in src.skills if s.name == "skill-authoring").body
 check("skill-authoring captures reusable prompts from one-off artifacts",
       "ephemeral artifact" in sa_body.lower() and "reusable format" in sa_body.lower())
