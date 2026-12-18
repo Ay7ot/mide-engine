@@ -11,6 +11,8 @@ metadata:
 - A skill is not being picked up when it should be, or is picked up for the
   wrong tasks.
 - Splitting or merging skills.
+- An ephemeral artifact's prompt or layout worked well and should be
+  rerunnable; capture the reusable format and drop the one-off data.
 
 ## How skills get chosen
 Agents see only each skill's `description` until they decide to load it. The
@@ -67,4 +69,5 @@ words a task would actually use, the skill will be skipped.
 - [ ] Body has When to use, procedure, rules, checklist
 - [ ] Editor-neutral; references real tools and skills
 - [ ] Frontmatter valid; name matches directory; renames added if needed
+- [ ] Reusable prompt or layout captured from a one-off artifact, with one-off data removed
 - [ ] Tests pass; trigger check done; synced to editors
