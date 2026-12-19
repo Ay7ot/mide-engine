@@ -19,8 +19,9 @@ pattern.
 - A screen "feels off" and the cause is a detail rather than the layout.
 
 Related: `better-typography` owns anything text-related, `better-layout` owns
-grouping, spacing and breakpoints, `better-accessibility` owns hit areas, focus
-and keyboard behaviour, and `animate` owns motion design direction.
+grouping, spacing and breakpoints, `sidebar-design` owns sidebar structure,
+content and collapse states, `better-accessibility` owns hit areas, focus and
+keyboard behaviour, and `animate` owns motion design direction.
 
 ## Rules
 1. Concentric radius: outer radius equals inner radius plus padding. Mismatched

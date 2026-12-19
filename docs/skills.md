@@ -48,6 +48,7 @@ is the skill's frontmatter description and its `When to use` section.
 | `better-colors` | creating a colour system, converting colours, checking contrast, or fixing dark mode |
 | `better-layout` | structuring a page or component, or reviewing spacing and responsive collapse |
 | `better-ui` | building or reviewing UI components, states, icons or micro-interactions |
+| `sidebar-design` | building or reviewing an app sidebar, navigation rail or dashboard command panel; not for general page layout or visual polish |
 | `tailwind-design-system` | creating a component library, design tokens or theming |
 | `shadcn` | a project has components.json or the task mentions shadcn, presets or registry items |
 | `create-design-md` | asked to document a design system or give coding agents persistent UI context |

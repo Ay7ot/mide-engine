@@ -18,6 +18,8 @@ project's package runner (`npx shadcn@latest`, `pnpm dlx shadcn@latest` or
   registry, presets or a preset code.
 - Adding, updating, fixing, debugging or composing shadcn components.
 - Initializing a project from a preset.
+- For sidebar structure, content and collapse states before composing a shadcn
+  Sidebar, use `sidebar-design`.
 - For hand-built Tailwind tokens and variants with no registry, use
   `tailwind-design-system` instead.
 

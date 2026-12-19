@@ -21,7 +21,8 @@ survives stress: resize it, translate it, mirror it for RTL, and it still holds.
 
 Related: `better-accessibility` owns hit-area sizes and focus behaviour,
 `better-ui` owns radius, shadows and animation, `better-typography` owns line
-length and text spacing.
+length and text spacing, and `sidebar-design` owns app sidebar structure,
+content and collapse states.
 
 The numeric values below are starting points for interfaces with no established
 density or spacing system. Preserve deliberate platform chrome, compact
