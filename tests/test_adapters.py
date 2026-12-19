@@ -947,6 +947,28 @@ check("project context template carries a living-artifacts field",
 check("init-project records living artifacts in context",
       "living artifacts" in init_body_pa and "artifact-lifecycle" in init_body_pa
       and "purpose" in init_body_pa and "freshness limit" in init_body_pa)
+sidebar_skill = next(s for s in src.skills if s.name == "sidebar-design")
+sidebar_body = sidebar_skill.body
+sidebar_refs = {p.name: p.read_text(encoding="utf-8") for _, p in sidebar_skill.files}
+check("sidebar-design skill carries roles, anatomy, rows, responsive and states",
+      all(x in sidebar_body for x in ["Pick the role first", "Navigation",
+                                       "Workspace/context", "Command center",
+                                       "Brand row", "Primary action",
+                                       "Primary navigation", "Live slot",
+                                       "44px", "aria-current", "icon rail",
+                                       "drawer", "States and stress", "Review output"]))
+check("sidebar-design reference studies all ten examples and the source",
+      all(x in sidebar_refs.get("patterns.md", "")
+          for x in ["Quire", "Voxwell", "Splice", "Roster", "Pulse", "Criterion",
+                    "Accord", "Parcel", "Atrium", "Tempo", "Dobroslav Radosavljevic",
+                    "2133953775572595088", "production sidebars"]))
+check("sidebar-design cross-references in better-layout, better-ui and shadcn",
+      "sidebar-design" in next(s for s in src.skills if s.name == "better-layout").body
+      and "sidebar-design" in next(s for s in src.skills if s.name == "better-ui").body
+      and "sidebar-design" in next(s for s in src.skills if s.name == "shadcn").body)
+check("docs skills catalogue lists sidebar-design",
+      any(line.startswith("| `sidebar-design` |") for line in
+          (ROOT / "docs/skills.md").read_text(encoding="utf-8").splitlines()))
 check("skill-authoring points back to artifact-lifecycle",
       "`artifact-lifecycle`" in sa_body)
 check("artifact-lifecycle checklist names purpose for living artifacts",
