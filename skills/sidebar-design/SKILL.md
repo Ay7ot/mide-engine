@@ -12,9 +12,10 @@ metadata:
 - Reviewing hierarchy, density, selected states, embedded widgets or collapse
   behaviour.
 - Not for: page layout, grouping or breakpoints (`better-layout`), component
-  polish and motion (`better-ui`), typography (`better-typography`), a full
-  accessibility audit (`wcag-accessibility`) or shadcn composition (`shadcn`).
-  This skill owns sidebar structure, content and states.
+  polish and motion (`better-ui`), typography (`better-typography`), hit-area
+  and keyboard minimums (`better-accessibility`), a full accessibility audit
+  (`wcag-accessibility`) or shadcn composition (`shadcn`). This skill owns
+  sidebar structure, content and states.
 
 ## Pick the role first
 - **Navigation**: destinations plus account. Quiet, shallow, always visible.
@@ -47,10 +48,13 @@ Keep the header and footer fixed and scroll the middle. An icon rail keeps the
 active indicator and an accessible name for every icon.
 
 ## Rules
-- One primary action, one active navigation row and one dominant widget per
-  sidebar. Every extra block must earn its scan cost.
-- Rows are at least 44px tall; icons about 16 to 20px; labels truncate instead
-  of wrapping; counts align to the trailing edge.
+- At most one primary action and one live widget, only when the role earns them;
+  exactly one active navigation row when a destination is active. Every extra
+  block must earn its scan cost.
+- Row hit areas follow `better-accessibility`: 24 x 24px minimum, around 40px
+  on desktop when density permits and 44 x 44px in touch contexts, with the
+  clickable surface filling the row. Icons about 16 to 20px; labels truncate
+  instead of wrapping; counts align to the trailing edge.
 - Selected state is a clear fill with label and icon contrast in both themes.
   Hover is distinct, disabled and paused are states, not decoration. Do not use
   a pill around every row.
@@ -92,9 +96,9 @@ changes / Approve.
 ## Checklist
 - [ ] Role chosen (navigation, workspace or command center); every section justifies itself
 - [ ] Brand, optional CTA, navigation, context, live slot and footer follow the anatomy order
-- [ ] One primary action, one selected row, one dominant widget
+- [ ] At most one primary action and one live widget, only when the role earns them; one selected row when active
 - [ ] Selected, hover, focus, disabled, loading, empty, error and stale states covered
-- [ ] Rows at least 44px; labels truncate; counts align; action and navigation targets separate
+- [ ] Hit areas follow `better-accessibility` (24px minimum, around 40px desktop, 44px touch); labels truncate; counts align; action and navigation targets separate
 - [ ] Fixed header/footer, scrollable middle; wide, rail and drawer behavior tested
 - [ ] Live data shows freshness and errors; no fake status; separators and pills restrained
 - [ ] Semantic nav/aside, aria-current, visible focus, working shortcut hints
