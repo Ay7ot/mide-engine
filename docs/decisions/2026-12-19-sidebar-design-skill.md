@@ -4,8 +4,8 @@
 - Date: 2026-12-19
 - Deciders: Mide lead
 - Source: Dobroslav Radosavljevic, "Sidebar design", X, 18 Dec 2026,
-  https://x.com/dobroslav_dev/status/2133953775572595088 (ten screenshots
-  fetched 2026-12-19, published alongside Gelatin UI).
+  https://x.com/dobroslav_dev/status/2133953775572595088 ; Gelatin UI,
+  https://gelatinui.com (both fetched 2026-12-19).
 
 ## Context
 
@@ -42,10 +42,10 @@ guidance and documentation. System design pass: n/a.
 - **Fold into `better-layout`.** Rejected: layout rules govern grouping and
   breakpoints; sidebar role selection, context blocks, live status, row actions
   and state handling need their own trigger and checklist.
-- **Adopt Gelatin UI as a dependency.** Rejected: it is a third-party paid/free
-  React component registry, and the tweet is a design showcase. Projects that
-  already use shadcn or Gelatin can install components themselves; the patterns
-  are library-neutral.
+- **Adopt Gelatin UI as a dependency.** Rejected: the post promotes Gelatin UI,
+  a third-party component library (see https://gelatinui.com); the library
+  choice and its licence are a per-project decision. These patterns are
+  library-neutral.
 - **Copy the ten mockups into the repo.** Rejected: third-party images and
   showcase framing; the summary and attribution are enough.
 
@@ -56,7 +56,8 @@ guidance and documentation. System design pass: n/a.
   navigation.
 - Showcase mockups are not production-tested. The reference tells agents to
   replace fake data, keep states honest and preserve project tokens.
-- Design guidance can drift from accessibility rules. The checklist requires
-  44px targets, semantic nav, focus, `aria-current` and state coverage.
+- Design guidance can drift from accessibility rules. The checklist defers to
+  `better-accessibility` for hit areas (24px minimum, 44px in touch contexts),
+  and requires semantic nav, focus, `aria-current` and state coverage.
 - Dark mode and dense status colors can fail contrast. The skill points at
   project tokens and companion accessibility/UI skills.

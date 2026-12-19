@@ -955,13 +955,21 @@ check("sidebar-design skill carries roles, anatomy, rows, responsive and states"
                                        "Workspace/context", "Command center",
                                        "Brand row", "Primary action",
                                        "Primary navigation", "Live slot",
-                                       "44px", "aria-current", "icon rail",
+                                       "`better-accessibility`", "24 x 24px",
+                                       "44 x 44px", "At most one primary action",
+                                       "aria-current", "icon rail",
                                        "drawer", "States and stress", "Review output"]))
 check("sidebar-design reference studies all ten examples and the source",
       all(x in sidebar_refs.get("patterns.md", "")
           for x in ["Quire", "Voxwell", "Splice", "Roster", "Pulse", "Criterion",
                     "Accord", "Parcel", "Atrium", "Tempo", "Dobroslav Radosavljevic",
-                    "2133953775572595088", "production sidebars"]))
+                    "https://gelatinui.com", "2133953775572595088", "production sidebars",
+                    "`better-accessibility`"])
+      and "Workspace/command" not in sidebar_refs.get("patterns.md", ""))
+check("sidebar-design defers hit areas and does not require CTA or widget",
+      "better-accessibility" in sidebar_body
+      and "At most one primary action" in sidebar_body
+      and "Row hit areas follow" in sidebar_body)
 check("sidebar-design cross-references in better-layout, better-ui and shadcn",
       "sidebar-design" in next(s for s in src.skills if s.name == "better-layout").body
       and "sidebar-design" in next(s for s in src.skills if s.name == "better-ui").body
