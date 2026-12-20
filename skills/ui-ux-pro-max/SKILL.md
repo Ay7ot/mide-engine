@@ -19,7 +19,8 @@ rules that only polish it.
 
 For palette mechanics and contrast maths, use `better-colors`. For type scale
 and wrapping, use `better-typography`. For charts, use `dataviz`. For a full
-accessibility audit, use `wcag-accessibility`.
+accessibility audit, use `wcag-accessibility`. For the foundational canon
+behind these thresholds, load `design-canon`.
 
 ## Priority order
 Fix top down. Never trade a critical rule for a medium one.

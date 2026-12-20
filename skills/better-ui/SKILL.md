@@ -21,7 +21,8 @@ pattern.
 Related: `better-typography` owns anything text-related, `better-layout` owns
 grouping, spacing and breakpoints, `sidebar-design` owns sidebar structure,
 content and collapse states, `better-accessibility` owns hit areas, focus and
-keyboard behaviour, and `animate` owns motion design direction.
+keyboard behaviour, and `animate` owns motion design direction. For the
+foundational canon behind these rules, load `design-canon`.
 
 ## Rules
 1. Concentric radius: outer radius equals inner radius plus padding. Mismatched

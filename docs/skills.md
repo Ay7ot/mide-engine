@@ -39,6 +39,7 @@ is the skill's frontmatter description and its `When to use` section.
 
 | Skill | Use when |
 |---|---|
+| `design-canon` | setting or reviewing a base design, page or component, or choosing design defaults; the foundational canon behind the design skills |
 | `frontend-design` | building web components, pages or posters that need real design quality rather than a default look |
 | `design-taste-frontend` | building or redesigning a landing page, portfolio or marketing section |
 | `minimalist-ui` | the brief asks for a minimal, document-style or workspace-style UI |
@@ -191,6 +192,11 @@ Many skills were distilled on 2026-10-12 from the
 [aiuxplayground.com skills catalogue](https://aiuxplayground.com/skills) (175
 listed). Each adapted skill carries `metadata.upstream` (source repo) and
 `metadata.license`; only permissively licensed sources were adopted.
+
+`design-canon` is an original synthesis of 24 published design sources
+(Müller-Brockmann, Bringhurst, Albers, Tufte, Norman, Rams and others), cited
+per source in its reference files; no upstream code is copied, short attributed
+quotations are used, and the rest is paraphrased and cited.
 
 Adopted licences: **MIT** for coreyhaines31/marketingskills, mattpocock/skills,
 obra/superpowers, leonxlnx/taste-skill, jakubkrehel/skills, emilkowalski,

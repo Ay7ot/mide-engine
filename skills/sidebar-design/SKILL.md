@@ -15,7 +15,8 @@ metadata:
   polish and motion (`better-ui`), typography (`better-typography`), hit-area
   and keyboard minimums (`better-accessibility`), a full accessibility audit
   (`wcag-accessibility`) or shadcn composition (`shadcn`). This skill owns
-  sidebar structure, content and states.
+  sidebar structure, content and states. For the foundational canon, load
+  `design-canon`.
 
 ## Pick the role first
 - **Navigation**: destinations plus account. Quiet, shallow, always visible.

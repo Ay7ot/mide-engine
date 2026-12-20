@@ -10,6 +10,7 @@ metadata:
 - Building any chart, graph, sparkline, KPI/stat tile or dashboard.
 - Choosing colours for data series.
 - Reviewing a dashboard that is hard to read.
+- For the information-design canon behind these choices, load `design-canon`.
 
 ## Pick the form from the question
 | Question | Form |

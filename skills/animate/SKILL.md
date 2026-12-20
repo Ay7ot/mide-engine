@@ -15,7 +15,8 @@ metadata:
 
 Not for auditing a codebase (`improve-animations`), critiquing a diff
 (`review-animations`), or finding missing motion
-(`find-animation-opportunities`).
+(`find-animation-opportunities`). For the frequency rules and motion canon
+behind this skill, load `design-canon`.
 
 ## Hard rules
 1. Run the sequence in order. Steps 1 and 2 gate everything; do not reach for a

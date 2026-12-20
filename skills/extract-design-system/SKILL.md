@@ -20,7 +20,8 @@ what the page actually renders, not what the stylesheet declares.
 This produces starter tokens and assets, not a component library, and it is
 useful for initialisation, not pixel-perfect reproduction. To document a design
 language that already exists in a repository, use `create-design-md`. To tune
-the extracted palette for contrast and dark mode, use `better-colors`.
+the extracted palette for contrast and dark mode, use `better-colors`. For the
+foundational canon behind the extracted defaults, load `design-canon`.
 
 ## Before you start
 Ask for:

@@ -21,6 +21,7 @@ use `shadcn`.
 - Migrating a v3 project to v4.
 - For marketing pages and one-off sections, use `frontend-design` or
   `design-taste-frontend` instead.
+- For the foundational canon behind the token and grid defaults, load `design-canon`.
 
 ## v4 changes to know
 

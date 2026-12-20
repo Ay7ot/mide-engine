@@ -20,7 +20,8 @@ an article paragraph do not share one set of rules.
 
 Related: `better-colors` owns contrast measurement, `better-layout` owns spatial
 RTL layout and logical properties, `better-accessibility` owns heading semantics
-and text alternatives.
+and text alternatives. For the foundational canon behind these rules, load
+`design-canon`.
 
 ## Match the project's styling system
 Before writing any fix, check how the codebase styles things and express every

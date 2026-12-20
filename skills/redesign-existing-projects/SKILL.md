@@ -16,6 +16,7 @@ framework or vanilla CSS.
 - Modernising a dated site without a rewrite, or hardening it before launch.
 - For a brand-new page with no existing code, use `design-taste-frontend` or
   `frontend-design` instead.
+- For the foundational canon behind the audit, load `design-canon`.
 
 ## Sequence
 1. **Scan.** Read the codebase. Identify the framework, styling method (Tailwind,
