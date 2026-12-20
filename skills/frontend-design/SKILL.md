@@ -19,7 +19,8 @@ creative choice, not a template.
 - For the landing-page specific rules (dials, hero discipline, pre-flight
   checks) use `design-taste-frontend`; for premium agency texture use
   `high-end-visual-design`; for editorial minimalism use `minimalist-ui`. For
-  tokens and component plumbing use `tailwind-design-system`.
+  tokens and component plumbing use `tailwind-design-system`. For the
+  foundational canon behind these rules, load `design-canon`.
 
 ## Design thinking first
 Before coding, understand the context and commit to a bold aesthetic direction.

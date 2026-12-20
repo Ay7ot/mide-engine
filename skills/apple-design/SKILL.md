@@ -15,7 +15,8 @@ metadata:
 - Making motion feel physical and interruptible rather than scripted.
 
 Materials, typography, multimodal feedback and the design foundations are in
-`references/apple-design-detail.md`.
+`references/apple-design-detail.md`. For the source canon behind these rules,
+load `design-canon`.
 
 ## Core idea
 An interface feels alive when motion starts from the current on-screen value,

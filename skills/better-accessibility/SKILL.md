@@ -24,7 +24,8 @@ announce a name, a role and its state? When unsure, prefer the platform default
 over a custom rebuild, and remove ARIA rather than add it.
 
 For full WCAG criteria and remediation use `wcag-accessibility`; for a fast
-level-by-level checklist use `accessibility-expert`.
+level-by-level checklist use `accessibility-expert`. For the foundational canon
+behind the craft floor, load `design-canon`.
 
 ## Principles
 1. **Native elements first.** Do not use ARIA when a native element exists.

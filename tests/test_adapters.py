@@ -414,12 +414,12 @@ def denies(*keys):
 # asserted to pass through verbatim. Procedure now lives in skills, so the
 # requirement checks below point at the skill each agent must reference.
 REQUIRED_SKILLS = {
-    "lead": ["project-planning", "architecture-analysis", "memory-hygiene", "diagrams", "work-order", "system-design-review", "pr-artifacts"],
-    "builder": ["test-driven-development", "simplify", "verification-before-completion", "work-order", "system-design-review", "pr-artifacts"],
+    "lead": ["project-planning", "architecture-analysis", "memory-hygiene", "diagrams", "work-order", "system-design-review", "pr-artifacts", "design-canon"],
+    "builder": ["test-driven-development", "simplify", "verification-before-completion", "work-order", "system-design-review", "pr-artifacts", "design-canon"],
     "explorer": ["repository-exploration"],
     "researcher": ["technical-research", "system-design-review"],
     "architect": ["architecture-analysis", "diagrams", "system-design-review"],
-    "reviewer": ["code-review", "security-review", "system-design-review", "pr-artifacts"],
+    "reviewer": ["code-review", "security-review", "system-design-review", "pr-artifacts", "design-canon"],
     "security": ["security-review", "pr-artifacts"],
     "tester": ["testing", "verification-before-completion", "system-design-review", "pr-artifacts"],
 }
@@ -977,6 +977,105 @@ check("sidebar-design cross-references in better-layout, better-ui and shadcn",
 check("docs skills catalogue lists sidebar-design",
       any(line.startswith("| `sidebar-design` |") for line in
           (ROOT / "docs/skills.md").read_text(encoding="utf-8").splitlines()))
+dc_skill = next(s for s in src.skills if s.name == "design-canon")
+dc_body = dc_skill.body
+dc_refs = {p.name: p.read_text(encoding="utf-8") for _, p in dc_skill.files}
+check("design-canon skill carries the base design pass, laws, traps and review",
+      all(x in dc_body for x in [
+          "Base design pass", "Grid and rhythm", "**Type.**", "**Colour.**",
+          "Information.", "**Interaction.**", "**Craft.**", "Usability check",
+          "Non-negotiables", "Traps", "Review output", "## Checklist",
+          "`references/grid-and-layout.md`", "`references/typography-and-literacy.md`",
+          "`references/color-interaction.md`", "`references/information-design.md`",
+          "`references/interaction-and-usability.md`", "`references/craft-and-material.md`",
+          "`better-layout`", "`better-typography`", "`better-colors`", "`dataviz`",
+          "`better-accessibility`", "`better-ui`", "`impeccable`",
+          "companion skill owns its", "wins on conflict"]))
+check("design-canon references cover all 24 sources",
+      all(x in dc_refs.get("grid-and-layout.md", "") for x in
+          ["Josef Müller-Brockmann", "Massimo Vignelli", "SBB CFF FFS", "Paul Rand"])
+      and all(x in dc_refs.get("typography-and-literacy.md", "") for x in
+              ["Robert Bringhurst", "Donis A. Dondis", "Kenya Hara", "IBM"])
+      and all(x in dc_refs.get("color-interaction.md", "") for x in
+              ["Josef Albers", "Sanzo Wada", "WCAG"])
+      and all(x in dc_refs.get("information-design.md", "") for x in
+              ["Edward Tufte", "Bloomberg Terminal", "Linear", "Stripe"])
+      and all(x in dc_refs.get("interaction-and-usability.md", "") for x in
+              ["Don Norman", "Steve Krug", "Apple", "Bret Victor",
+               "WWDC 2018 Session 803"])
+      and all(x in dc_refs.get("craft-and-material.md", "") for x in
+              ["Dieter Rams", "Susan Kare", "Teenage Engineering",
+               "Refactoring UI", "Emil Kowalski"]))
+check("design-canon references carry numbers, misuse and contradictions",
+      all(x in dc_refs.get("grid-and-layout.md", "") for x in
+          ["4px", "12-column", "Contradictions worth keeping"])
+      and all(x in dc_refs.get("typography-and-literacy.md", "") for x in
+              ["45 to 75", "1.5 to 1.6", "2x Grid", "Misuse"])
+      and all(x in dc_refs.get("color-interaction.md", "") for x in
+              ["4.5:1", "3:1", "OKLCH", "Misuse"])
+      and all(x in dc_refs.get("information-design.md", "") for x in
+              ["data-ink", "4 panels", "Cmd/Ctrl K", "Misuse"])
+      and all(x in dc_refs.get("interaction-and-usability.md", "") for x in
+              ["0.1s", "10pt", "100 percent damping", "Misuse"])
+      and all(x in dc_refs.get("craft-and-material.md", "") for x in
+              ["as little design as possible", "32x32", "100 to 150ms", "Misuse"]))
+dc_body_sources = " ".join(dc_refs.values())
+check("design-canon references cite source URLs and dates",
+      "2026-12-20" in dc_body_sources
+      and "https://" in dc_refs.get("grid-and-layout.md", "")
+      and "https://" in dc_refs.get("color-interaction.md", "")
+      and "aiforui.dev" in dc_refs.get("craft-and-material.md", "")
+      and "linear.app/now/how-we-redesigned-the-linear-ui" in dc_refs.get("information-design.md", "")
+      and "teenage.engineering/products/po" in dc_refs.get("craft-and-material.md", "")
+      and "paid" in dc_refs.get("craft-and-material.md", ""))
+dc_source_counts = {"grid-and-layout.md": 4, "typography-and-literacy.md": 4,
+                    "color-interaction.md": 2, "information-design.md": 4,
+                    "interaction-and-usability.md": 5, "craft-and-material.md": 5}
+check("every design-canon source row carries Idea, Screen, Misuse, Not for screens and a Sources section",
+      all(dc_refs.get(name, "").count("**Idea.**") == count
+          and dc_refs.get(name, "").count("**Screen.**") == count
+          and dc_refs.get(name, "").count("**Misuse.**") == count
+          and dc_refs.get(name, "").count("**Not for screens.**") == count
+          and "## Sources (accessed 2026-12-20)" in dc_refs.get(name, "")
+          for name, count in dc_source_counts.items()))
+check("design-canon description names the base design trigger and its boundaries",
+      all(x in dc_skill.fm.get("description", "") for x in
+          ["Use when setting or reviewing a base design", "accessibility audits",
+           "one component's structure"])
+      and len(dc_skill.fm.get("description", "")) <= 300)
+dc_wired = ["frontend-design", "design-taste-frontend", "high-end-visual-design",
+            "minimalist-ui", "impeccable", "redesign-existing-projects",
+            "better-layout", "better-ui", "better-typography", "better-colors",
+            "better-accessibility", "apple-design", "animate", "ui-ux-pro-max",
+            "dataviz", "create-design-md", "extract-design-system",
+            "tailwind-design-system", "sidebar-design"]
+check("design-canon wired into base design skills, builder, lead and reviewer",
+      all("design-canon" in next(s for s in src.skills if s.name == n).body
+          for n in dc_wired)
+      and "design-canon" in by_name["builder"].body
+      and "design-canon" in by_name["lead"].body
+      and "design-canon" in by_name["reviewer"].body)
+with tempfile.TemporaryDirectory() as t:
+    home = Path(t)
+    (home / ".claude").mkdir()
+    r = run_sync(home, "all", fake_opencode(home / "bin", "2.0.27"))
+    oc_dc = home / ".config" / "opencode" / "skills" / "design-canon"
+    cl_dc = home / ".claude" / "skills" / "design-canon"
+    refs = ["references/" + n for n in dc_source_counts]
+    check("design-canon skill and six references install in opencode and claude",
+          r.returncode == 0 and (oc_dc / "SKILL.md").is_file() and (cl_dc / "SKILL.md").is_file()
+          and all((oc_dc / p).is_file() and (cl_dc / p).is_file() for p in refs)
+          and all((oc_dc / p).read_bytes() == (ROOT / "skills" / "design-canon" / p).read_bytes() for p in refs)
+          and "`dataviz`" in (oc_dc / "references/information-design.md").read_text(encoding="utf-8")
+          and "`mide-dataviz`" in (cl_dc / "references/information-design.md").read_text(encoding="utf-8"))
+check("docs skills catalogue lists design-canon",
+      any(line.startswith("| `design-canon` |") for line in
+          (ROOT / "docs/skills.md").read_text(encoding="utf-8").splitlines()))
+check("project template and init-project carry the base design field and design-canon",
+      "Base design (DESIGN.md, grid, type scale, colour roles, components, states; `design-canon`):"
+      in (ROOT / "templates/project/context.md").read_text(encoding="utf-8")
+      and "design-canon" in next(c for c in src.commands if c.name == "init-project").body
+      and "Base design" in next(c for c in src.commands if c.name == "init-project").body)
 check("skill-authoring points back to artifact-lifecycle",
       "`artifact-lifecycle`" in sa_body)
 check("artifact-lifecycle checklist names purpose for living artifacts",

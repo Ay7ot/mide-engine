@@ -23,7 +23,8 @@ fix. To explore interactively, visit https://oklch.fyi.
 
 Related: `better-typography` owns text rendering and sizing,
 `better-accessibility` owns the contrast requirement the colour must satisfy,
-and `dataviz` owns colour choices for series in charts.
+and `dataviz` owns colour choices for series in charts. For the foundational
+canon behind these rules, load `design-canon`.
 
 ## Why a perceptual space
 - Equal `L` steps read as equal brightness: `oklch(0.5 ...)` is visually mid,
