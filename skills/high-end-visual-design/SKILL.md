@@ -18,7 +18,9 @@ archetypes below while keeping an Apple-esque or Linear-tier language.
 - Adding haptic depth, choreographed motion or refined surfaces to existing UI.
 - For flat editorial minimalism instead, use `minimalist-ui`; for a full
   redesign of an existing site, start with `redesign-existing-projects`.
-- For the foundational canon behind these rules, load `design-canon`.
+- For the foundational canon behind these rules, load `design-canon`. For
+  product surfaces (dashboards, admin, mobile), load `product-ui-design` first
+  and follow its precedence; this skill supplies style direction only.
 
 ## The Absolute Zero directive
 If the code contains any of these, the design fails.

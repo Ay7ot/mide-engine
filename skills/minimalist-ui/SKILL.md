@@ -19,7 +19,9 @@ SaaS design.
 - A page needs typographic hierarchy and whitespace to carry the design.
 - For an expressive or high-motion direction instead, use
   `high-end-visual-design` or `frontend-design`.
-- For the foundational canon behind these rules, load `design-canon`.
+- For the foundational canon behind these rules, load `design-canon`. For
+  product surfaces (dashboards, admin, mobile), load `product-ui-design` first
+  and follow its precedence; this skill supplies style direction only.
 
 ## Banned defaults
 - No Inter, Roboto or Open Sans.

@@ -19,6 +19,7 @@ language that governs it, not every value that happens to exist.
 - To build tokens rather than document them, use `tailwind-design-system` or
   `better-colors` instead.
 - For the foundational canon a base design should satisfy, load `design-canon`.
+- Before documenting, choose the product style with `product-ui-design` if none is set.
 
 ## Boundaries
 - Modify only `DESIGN.md`: no product source, dependencies, configuration or

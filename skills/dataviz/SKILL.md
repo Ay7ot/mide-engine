@@ -11,6 +11,7 @@ metadata:
 - Choosing colours for data series.
 - Reviewing a dashboard that is hard to read.
 - For the information-design canon behind these choices, load `design-canon`.
+- For dashboard layout and product context, use `product-ui-design`.
 
 ## Pick the form from the question
 | Question | Form |

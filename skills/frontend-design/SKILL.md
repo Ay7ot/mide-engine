@@ -20,7 +20,9 @@ creative choice, not a template.
   checks) use `design-taste-frontend`; for premium agency texture use
   `high-end-visual-design`; for editorial minimalism use `minimalist-ui`. For
   tokens and component plumbing use `tailwind-design-system`. For the
-  foundational canon behind these rules, load `design-canon`.
+  foundational canon behind these rules, load `design-canon`. For dashboards,
+  admin consoles and mobile product surfaces, load `product-ui-design` first
+  and follow its precedence; this skill's landing-page rules do not carry over.
 
 ## Design thinking first
 Before coding, understand the context and commit to a bold aesthetic direction.
