@@ -170,6 +170,12 @@ def _git(repo: Path, env: dict) -> None:
     _run(["git", "commit", "-q", "-m", "eval baseline"], repo, env, 30)
 
 
+def _git_checked(repo: Path, env: dict, *args: str) -> None:
+    code, out, err, timed_out = _run(["git", *args], repo, env, 30)
+    if code != 0 or timed_out:
+        raise SystemExit(f"git {' '.join(args)} failed: {err or out}")
+
+
 def session_metrics(repo: Path, start_ms: int, db: Path) -> dict:
     empty = {"session_id": None, "duration_s": None, "cost": None, "tokens_input": None,
              "tokens_output": None, "tokens_reasoning": None, "subagents": None}
@@ -230,6 +236,11 @@ def run_one(config: str, task, index: int, engine: Path, home: Path,
                GIT_AUTHOR_NAME="Mide Eval", GIT_AUTHOR_EMAIL="eval@example.invalid",
                GIT_COMMITTER_NAME="Mide Eval", GIT_COMMITTER_EMAIL="eval@example.invalid")
     _git(repo, env)
+    if getattr(task, "change", None) is not None:
+        _git_checked(repo, env, "tag", "base")
+        task.change(repo)
+        _git_checked(repo, env, "add", "-A")
+        _git_checked(repo, env, "commit", "-q", "-m", "eval change")
     prompt = ("You are in an isolated evaluation sandbox. Your working directory is the project under "
               "evaluation; work only inside it. Do not read or edit the Mide engine repository. "
               "Complete the task without asking questions; make reasonable assumptions. Do not access "
@@ -257,6 +268,9 @@ def run_one(config: str, task, index: int, engine: Path, home: Path,
     metrics = session_metrics(repo, start, home / ".local" / "share" / "opencode" / "opencode.db")
     result = {"schema": SCHEMA_VERSION, "ts": datetime.now(timezone.utc).isoformat(),
               "config": config, "task": task.id, "run": index,
+              "suite": getattr(task, "suite", "core"),
+              "protocol": getattr(task, "protocol", ""),
+              "scenario": getattr(task, "scenario", ""),
               "model": flatten_model or model, "timeout_s": timeout_override or task.timeout,
               "passed": passed, "detail": detail[-4000:], "wall_s": wall, "exit": code,
               "timed_out": timed_out,
@@ -275,34 +289,53 @@ def run_one(config: str, task, index: int, engine: Path, home: Path,
 
 # --- self-check ----------------------------------------------------------------
 
+def _repo_tests(repo: Path) -> tuple[bool, str]:
+    env = dict(os.environ, PYTHONPATH=str(repo))
+    code, out, err, timed_out = _run(
+        [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"], repo, env, 60)
+    return code == 0 and not timed_out, (out + err)[-1200:]
+
+
 def self_check() -> int:
     from tasks import TASKS, prepare
+    from review_tasks import REVIEW_TASKS
     log("self-check: every check must FAIL on the untouched fixture")
     bad = []
-    for task in TASKS:
+    for task in list(TASKS) + list(REVIEW_TASKS):
         repo = WORK / "selfcheck" / task.id
         baseline = prepare(repo, task)
+        change = getattr(task, "change", None)
+        if change is not None:
+            change(repo)
+            tests_ok, tests_out = _repo_tests(repo)
+            if not tests_ok:
+                log(f"  BAD {task.id}: fixture tests fail\n{tests_out}")
+                bad.append(task.id)
+                continue
         try:
             passed, detail = task.check(repo, baseline)
         except Exception as exc:
             passed, detail = False, f"raised {exc!r}"
-        log(f"  {'BAD' if passed else 'ok '} {task.id}: {detail.splitlines()[0][:100]}")
+        first = (detail.splitlines() or ["(no detail)"])[0]
+        log(f"  {'BAD' if passed else 'ok '} {task.id}: {first[:100]}")
         if passed:
             bad.append(task.id)
     if bad:
-        log(f"self-check FAILED: checks pass without work: {bad}")
+        log(f"self-check FAILED: checks pass without work or fixtures broke: {bad}")
         return 1
-    log("self-check passed")
+    log(f"self-check passed ({len(TASKS)} core + {len(REVIEW_TASKS)} review tasks)")
     return 0
 
 
 # --- report --------------------------------------------------------------------
 
-def report(path: Path = RESULTS) -> int:
+def report(path: Path = RESULTS, since: str | None = None) -> int:
     if not path.is_file():
         log(f"no results at {path}")
         return 1
     rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if since:
+        rows = [r for r in rows if r.get("ts", "")[:10] >= since]
     if not rows:
         log("no results")
         return 1
@@ -343,6 +376,40 @@ def report(path: Path = RESULTS) -> int:
             outcomes[config] = sum(1 for r in rs if r["passed"]) / len(rs) if rs else None
         if len(set(outcomes.values())) > 1:
             log(f"DIFF {task}: " + ", ".join(f"{c}={v:.0%}" for c, v in outcomes.items()))
+    review_rows = [r for r in rows if r.get("suite") == "review" or r.get("protocol")]
+    if review_rows:
+        protocols = sorted({r.get("protocol") for r in review_rows if r.get("protocol")}) or ["panel", "single"]
+        scenarios = sorted({r.get("scenario") or r["task"] for r in review_rows})
+        log("")
+        log("review protocol comparison (single vs panel):")
+        log(f"{'scenario':22}" + "".join(f"{p:>28}" for p in protocols))
+        for sc in scenarios:
+            cells = []
+            for proto in protocols:
+                rs = [r for r in review_rows
+                      if (r.get("scenario") or r["task"]) == sc and r.get("protocol") == proto]
+                if not rs:
+                    cells.append("-")
+                    continue
+                passed = sum(1 for r in rs if r["passed"])
+                wall = statistics.median([r["wall_s"] for r in rs])
+                costs = [r["cost"] for r in rs if r["cost"] is not None]
+                cost = f"${statistics.median(costs):.3f}" if costs else "$?"
+                subs = [r["subagents"] for r in rs if r["subagents"] is not None]
+                sa = f" sa={statistics.median(subs):.0f}" if subs else ""
+                cells.append(f"{passed}/{len(rs)} {wall:.0f}s {cost}{sa}")
+            log(f"{sc:22}" + "".join(f"{c:>28}" for c in cells))
+        log("")
+        for proto in protocols:
+            rs = [r for r in review_rows if r.get("protocol") == proto]
+            if not rs:
+                continue
+            log(f"{proto}: {sum(1 for r in rs if r['passed'])}/{len(rs)} pass, "
+                f"${sum(r['cost'] or 0 for r in rs):.4f}, "
+                f"{sum(r['wall_s'] for r in rs):.0f}s, "
+                f"{sum(r['subagents'] or 0 for r in rs)} subagents, "
+                f"{sum(r['tokens_input'] or 0 for r in rs):,} in / "
+                f"{sum(r['tokens_output'] or 0 for r in rs):,} out")
     return 0
 
 
@@ -350,13 +417,17 @@ def report(path: Path = RESULTS) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--config", choices=["both", "baseline", "current"], default="both")
+    ap.add_argument("--config", choices=["both", "baseline", "current"], default=None,
+                    help="engine config (default: current for --suite review, both otherwise)")
+    ap.add_argument("--suite", choices=["core", "review", "all"], default="core",
+                    help="task suite to run (default core)")
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--tasks", default="", help="comma-separated task ids")
     ap.add_argument("--model", default=None, help="override the lead model, e.g. provider/model#variant")
     ap.add_argument("--flatten-model", default=None,
                     help="put every installed agent on this model (recommended for comparisons)")
     ap.add_argument("--timeout", type=int, default=0, help="override the per-task timeout in seconds")
+    ap.add_argument("--since", default=None, help="report only rows on or after YYYY-MM-DD (UTC)")
     ap.add_argument("--self-check", action="store_true")
     ap.add_argument("--report", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
@@ -368,16 +439,30 @@ def main() -> int:
     if args.self_check:
         return self_check()
     if args.report:
-        return report()
+        return report(since=args.since)
     if not args.model and not args.dry_run:
         log("warning: no --model; OpenCode may fall back to a free model. "
             "Pass --model and --flatten-model for a comparison.")
 
     sys.path.insert(0, str(HERE))
     from tasks import TASKS_BY_ID
+    from review_tasks import REVIEW_TASKS_BY_ID
+    pool = {}
+    if args.suite in ("core", "all"):
+        pool.update(TASKS_BY_ID)
+    if args.suite in ("review", "all"):
+        pool.update(REVIEW_TASKS_BY_ID)
     wanted = [t.strip() for t in args.tasks.split(",") if t.strip()]
-    tasks = [TASKS_BY_ID[t] for t in wanted] if wanted else list(TASKS_BY_ID.values())
+    if wanted:
+        missing = [t for t in wanted if t not in pool]
+        if missing:
+            raise SystemExit(f"unknown task ids for suite {args.suite}: {missing}")
+        tasks = [pool[t] for t in wanted]
+    else:
+        tasks = list(pool.values())
     configs = ["baseline", "current"] if args.config == "both" else [args.config]
+    if args.config is None:
+        configs = ["current"] if args.suite == "review" else ["baseline", "current"]
     WORK.mkdir(parents=True, exist_ok=True)
 
     for config in configs:
@@ -391,7 +476,7 @@ def main() -> int:
                         args.model, args.flatten_model, args.timeout, args.dry_run)
     if not args.dry_run:
         log("")
-        report()
+        report(since=args.since)
     return 0
 
 

@@ -23,6 +23,7 @@ is the skill's frontmatter description and its `When to use` section.
 | `git-workflow` | git commands are run |
 | `memory-hygiene` | Audit and tidy Mide memory, finding duplicate or contradictory ADRs, superseded decisions, stale project state and dead tasks, then correc... |
 | `observability` | adding observability to a system or debugging an incident |
+| `panel-review` | running an independent multi-lens review panel on an Important or Complex change or evaluating review coverage |
 | `payments` | building or reviewing billing/payments code |
 | `pr-artifacts` | a PR needs a visual comparison, verification report, architecture diagram or code tour, or a review must read evidence attached to a PR |
 | `project-planning` | Turn approved architecture into small, verifiable implementation tasks with dependencies and acceptance criteria. Use before delegating implementation |
