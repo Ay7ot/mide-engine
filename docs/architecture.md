@@ -112,7 +112,7 @@ design and its tradeoffs.
    the same packet, then synthesized. Any lens verdict CHANGES REQUESTED or any
    blocker from any lens means CHANGES REQUESTED. Security clears only with
    `Verdict: SAFE`; `ISSUES FOUND` or any critical or high finding blocks. A
-   missing or failed lens blocks approval (CHANGES REQUESTED), not a pass. The
+   missing, failed or timed-out lens blocks approval (CHANGES REQUESTED), not a pass. The
    default stays one reviewer until the `evals/` review suite shows the panel
    performs better.
    When a work order asks for pull request evidence, the lead publishes a

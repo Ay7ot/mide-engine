@@ -2074,9 +2074,28 @@ NINE_SEMANTIC_PASSES = [
     "Surface inventory", "Data provenance", "State matrix", "Cardinality", "Time",
     "Copy truth", "Optional-field render", "Money and concurrency", "System design",
 ]
-check("panel-review assigns all nine mandatory semantic passes to lenses",
-      all(p in panel_body for p in NINE_SEMANTIC_PASSES),
-      [p for p in NINE_SEMANTIC_PASSES if p not in panel_body])
+panel_lenses = {"**Data and state**", "**Time and copy**",
+                "**Money, concurrency and boundaries**", "**System design and intent**"}
+panel_pass_cells = []
+for line in panel_body.splitlines():
+    if not line.startswith("| **"):
+        continue
+    cells = [c.strip() for c in line.strip("|").split("|")]
+    if len(cells) >= 3 and cells[0] in panel_lenses:
+        panel_pass_cells.append(cells[1])
+ALL_CODE_REVIEW_PASSES = NINE_SEMANTIC_PASSES + [
+    "Intent", "Line by line", "Removed behaviour", "Callers and callees", "Security",
+    "Data and concurrency", "Compatibility", "Failure handling", "Duplication",
+    "Weight", "Root cause vs patch", "Project rules", "Tests", "Cross-boundary pass",
+]
+pass_counts = {}
+for cell in panel_pass_cells:
+    for name in (part.strip() for part in cell.split(",")):
+        pass_counts[name] = pass_counts.get(name, 0) + 1
+bad_passes = [p for p in ALL_CODE_REVIEW_PASSES if pass_counts.get(p) != 1]
+check("panel-review lens table assigns every code-review pass exactly once",
+      len(panel_pass_cells) == 4 and not bad_passes,
+      {"lens_rows": len(panel_pass_cells), "bad": bad_passes})
 check("panel-review carries the fail-closed aggregation mapping",
       all(x in panel_body for x in [
           "any lens verdict CHANGES REQUESTED",

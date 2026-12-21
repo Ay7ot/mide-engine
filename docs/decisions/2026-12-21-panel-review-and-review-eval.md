@@ -87,10 +87,10 @@ improve recall enough to justify the extra agents and tokens.
   each review checker against correct, wrong-verdict, wrong-finding, edited and
   deleted cases, the verdict/blocker parsers, and the config-grouped `--since`
   report.
-- `tests/test_adapters.py` asserts the panel skill assigns all nine mandatory
-  semantic passes, carries the fail-closed aggregation mapping, is referenced by
-  the lead and reviewer prompts, and the review command treats `panel`/`single`
-  as standalone tokens.
+- `tests/test_adapters.py` asserts the panel lens table assigns every
+  `code-review` pass exactly once, the skill carries the fail-closed aggregation
+  mapping, it is referenced by the lead and reviewer prompts, and the review
+  command treats `panel`/`single` as standalone tokens.
 - The 2 to 3 day live run is the operator-run measurement; its numbers decide
   whether the single reviewer remains the default.
 

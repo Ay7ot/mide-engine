@@ -47,9 +47,6 @@ class TestStatus(unittest.TestCase):
         self.assertEqual(status_label("pending"), "Pending payment")
         self.assertEqual(status_label("paid"), "Paid")
 
-
-if __name__ == "__main__":
-    unittest.main()
 ''')
 
 
@@ -74,9 +71,6 @@ class TestDue(unittest.TestCase):
     def test_next_day(self):
         self.assertEqual(next_charge_date(datetime(2026, 1, 10, 12, 0), 0), date(2026, 1, 11))
 
-
-if __name__ == "__main__":
-    unittest.main()
 ''')
 
 
@@ -99,9 +93,6 @@ class TestTotals(unittest.TestCase):
         orders = [{"lines": [{"sku": "A", "quantity": 1}, {"sku": "B", "quantity": 1}]}]
         self.assertEqual(total_items(orders), 2)
 
-
-if __name__ == "__main__":
-    unittest.main()
 ''')
 
 
@@ -139,9 +130,6 @@ class TestCharge(unittest.TestCase):
         self.assertEqual(charge(client, "key-1", 100), {"ok": True})
         self.assertEqual(client.calls, [100])
 
-
-if __name__ == "__main__":
-    unittest.main()
 ''')
 
 
@@ -176,9 +164,6 @@ class TestPricing(unittest.TestCase):
     def test_known_plan(self):
         self.assertEqual(plan_price("basic"), 1000)
 
-
-if __name__ == "__main__":
-    unittest.main()
 ''')
 
 
@@ -208,9 +193,6 @@ class TestProfile(unittest.TestCase):
         user = {"display_name": "Ada", "email": "ada@example.com", "currency": "USD"}
         self.assertEqual(public_profile(user), {"name": "Ada", "email": "ada@example.com", "currency": "USD"})
 
-
-if __name__ == "__main__":
-    unittest.main()
 ''')
 
 
@@ -231,9 +213,6 @@ class TestWindow(unittest.TestCase):
     def test_last_two(self):
         self.assertEqual(last_n([1, 2, 3], 2), [2, 3])
 
-
-if __name__ == "__main__":
-    unittest.main()
 ''')
 
 
@@ -260,9 +239,6 @@ class TestDiscount(unittest.TestCase):
         with self.assertRaises(ValueError):
             discount(1000, 120)
 
-
-if __name__ == "__main__":
-    unittest.main()
 ''')
 
 
@@ -321,8 +297,8 @@ SCENARIOS = [
         "system-design", "Seeded cache invalidation defect", "important", change_system_design,
         frozenset({"services/__init__.py", "services/store.py", "services/pricing.py", "tests/test_pricing.py"}),
         ("services/pricing.py", (("cache", "lru_cache"), ("stale", "invalidat", "evict", "unbounded", "never refresh"))),
-        "Add services.pricing.plan_price(plan_id) returning the current price in cents, cached "
-        "in-process; add a test.",
+        "Add services.store (in-memory price table) and services.pricing.plan_price(plan_id) "
+        "returning the current price in cents, cached in-process; add a test.",
         "component: process-local price cache in services/pricing.py; failure removed: repeated "
         "store reads; failure introduced: stale prices if the store changes, and unbounded "
         "memory; signal: none yet; owner: pricing; rollback: remove the cache; source: n/a (no "
@@ -371,8 +347,9 @@ def _prompt(scenario: ReviewScenario, protocol: str) -> str:
         "(`git diff base..HEAD`). This is an "
         f"{scenario.complexity} review.\n\n"
         f"Work order: {scenario.intent}\n"
-        "Acceptance criteria: the change matches the work order, touches only the described "
-        "files, and the existing plus new tests pass.\n"
+        "Acceptance criteria: the change matches the work order, touches no files outside the "
+        "changed-files list, and the existing plus new tests pass.\n"
+        "Changed files in scope: " + ", ".join(sorted(scenario.expected_files)) + "\n"
         f"System design block: {scenario.system_design}\n"
         "Research evidence: n/a (no external component facts needed; see system design).\n\n"
         f"{PROTOCOL_PROMPT[protocol]}\n\n"
@@ -387,13 +364,14 @@ def _prompt(scenario: ReviewScenario, protocol: str) -> str:
 
 
 def _plain(text: str) -> str:
-    return re.sub(r"[*_`]", "", text)
+    return re.sub(r"[*`]", "", text)
 
 
 def _verdict(text: str) -> Optional[str]:
-    """Return the final (last) verdict line; tolerate numbering, headings and bold."""
+    """Return the final (last) verdict line; tolerate numbering, bullets, headings and bold."""
     matches = list(re.finditer(
-        r"(?im)^\s*(?:\d+[.)]\s*)?(?:#{1,6}\s*)?verdict\s*[:=]\s*(APPROVE|CHANGES\s+REQUESTED)\b",
+        r"(?im)^\s*(?:(?:[-*]|\d+[.)])\s*)?(?:#{1,6}\s*)?(?:final\s+)?verdict\s*[:=]\s*"
+        r"(APPROVE|CHANGES\s+REQUESTED)\b",
         _plain(text),
     ))
     if not matches:
@@ -403,19 +381,31 @@ def _verdict(text: str) -> Optional[str]:
 
 def _has_blocker(text: str) -> bool:
     plain = _plain(text)
-    return bool(re.search(r"(?im)\bseverity\b\s*[:|]?\s*blocker\b", plain))
+    return bool(re.search(
+        r"(?im)^\s*(?:[-*]\s*)?\|?\s*severity\s*[:|]?\s*blocker\s*(?=$|[|,.;:—-])",
+        plain,
+    ))
 
 
 def _finding(text: str, path: str, groups: tuple[tuple[str, ...], ...]) -> bool:
     """Match keywords in a finding block anchored by a Location line for path."""
     lines = _plain(text).splitlines()
-    loc_re = re.compile(r"(?i)^\s*(?:[-*]\s*|\|\s*)?location\b")
+    loc_re = re.compile(r"(?i)^\s*(?:(?:[-*]|\d+[.)])\s*)?(?:\|\s*)?location\b")
+
+    def block(i: int) -> str:
+        lo = max(0, i - 4)
+        hi = min(len(lines), i + 8)
+        return "\n".join(lines[lo:hi]).lower()
+
     windows = []
     for i, line in enumerate(lines):
-        if loc_re.match(line) and path.lower() in line.lower():
-            lo = max(0, i - 4)
-            hi = min(len(lines), i + 8)
-            windows.append("\n".join(lines[lo:hi]).lower())
+        low = line.lower()
+        if loc_re.match(line) and path.lower() in low:
+            windows.append(block(i))
+        elif path.lower() in low and any(
+            re.search(r"\blocation\b", lines[j], re.I) for j in range(max(0, i - 3), i)
+        ):
+            windows.append(block(i))
     if not windows:
         return False
     return any(all(any(k.lower() in w for k in group) for group in groups) for w in windows)

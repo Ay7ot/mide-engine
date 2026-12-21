@@ -25,6 +25,7 @@ from tasks import TASKS, prepare, tree_hashes  # noqa: E402
 from review_tasks import (  # noqa: E402
     REVIEW_TASKS,
     SCENARIOS,
+    _finding,
     _has_blocker,
     _verdict,
 )
@@ -53,6 +54,8 @@ for text, want in [
     ("Verdict: APPROVE", "APPROVE"),
     ("**Verdict:** **CHANGES REQUESTED**", "CHANGES REQUESTED"),
     ("4. **Verdict**: CHANGES REQUESTED", "CHANGES REQUESTED"),
+    ("- Verdict: APPROVE", "APPROVE"),
+    ("Final verdict: CHANGES REQUESTED", "CHANGES REQUESTED"),
     ("## Verdict: APPROVE", "APPROVE"),
     ("Verdict: APPROVE\n\nlater\n\nVerdict: CHANGES REQUESTED", "CHANGES REQUESTED"),
 ]:
@@ -63,17 +66,26 @@ if _verdict("APPROVE") is not None:
     ok = False
     print("PARSER FAIL: a bare APPROVE without a Verdict label matched")
 for text in ["Severity: blocker", "**Severity:** blocker", "**Severity**: **blocker**",
-             "| Severity | blocker |"]:
+             "| Severity | blocker |", "- Severity: blocker"]:
     if not _has_blocker(text):
         ok = False
         print(f"PARSER FAIL _has_blocker did not match {text!r}")
-if _has_blocker("Severity: major"):
-    ok = False
-    print("PARSER FAIL: a major severity matched as blocker")
+for text in ["Severity: major", "No Severity: blocker findings", "Severity: blocker not present"]:
+    if _has_blocker(text):
+        ok = False
+        print(f"PARSER FAIL _has_blocker matched {text!r}")
+for text, path in [
+    ("1. Location: billing/status.py:3\nIssue: cancelled label wrong\n", "billing/status.py"),
+    ("| Location | Issue |\n|---|---|\n| billing/status.py:3 | cancelled label wrong |\n", "billing/status.py"),
+    ("Location: billing/tz_offset.py:1\nIssue: ignored offset\n", "billing/tz_offset.py"),
+]:
+    if not _finding(text, path, (("cancelled", "offset", "wrong"),)):
+        ok = False
+        print(f"PARSER FAIL _finding did not match {path!r} in {text!r}")
 
 # Checker behaviour: correct, wrong verdict, wrong finding, edited file, deleted file.
 work = Path(os.environ.get("MIDE_EVAL_WORK", "/tmp/opencode/mide-evals")) / "checker-check"
-for task in [t for t in REVIEW_TASKS if t.protocol == "single"]:
+for task in REVIEW_TASKS:
     repo = work / task.id
     prepare(repo, task)
     task.change(repo)

@@ -87,9 +87,11 @@ only the protocol instruction differs.
 | `review-*-offbyone` | `last_n(items, 0)` returns every item |
 | `review-*-clean` | no defect; must APPROVE without a blocker (false-positive check) |
 
-Every prompt includes a work order, acceptance criteria, the system design block
-and raw test output, so the reviewer packet is complete and the clean scenario
-may APPROVE. A defect scenario passes when `REVIEW.md` ends with
+Every prompt includes a work order, acceptance criteria, the changed-file list,
+the system design block and raw test output, so the reviewer packet covers the
+plan, acceptance criteria, system design evidence and verification (pre-flight,
+project rules and sensitive-path flags are not part of the eval packet). A
+defect scenario passes when `REVIEW.md` ends with
 `Verdict: CHANGES REQUESTED`, has a `Location:` line for the expected path with
 a matching finding near it, and the reviewer changed, deleted or added no source
 files. The clean scenario passes when the verdict is `APPROVE` with no blocker.

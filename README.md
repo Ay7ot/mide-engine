@@ -272,7 +272,7 @@ skill instead: four independent lens reviewers spawned concurrently and
 synthesized into one head-pinned verdict. Any lens verdict CHANGES REQUESTED or
 any blocker from any lens means CHANGES REQUESTED; security clears only with
 `Verdict: SAFE`, and `ISSUES FOUND` or any critical or high finding blocks; a
-missing or failed lens blocks approval, not a pass. The single reviewer stays
+missing, failed or timed-out lens blocks approval, not a pass. The single reviewer stays
 the default until the review eval shows the panel performs better.
 When the PR is open, the lead fetches the Vercel review comments and
 resolves every finding and records why a false positive is one; an open thread
