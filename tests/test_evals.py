@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
 """Guard the eval harness without calling a model.
 
-`evals/run.py --self-check` applies every task setup and asserts its check FAILS
-on the untouched fixture. A check that passes without work is a tautology, so
-this is the cheapest way to keep the eval honest in CI.
+`evals/run.py --self-check` applies every task setup (and every review scenario
+change) and asserts its check FAILS on the untouched fixture. It also requires
+each review fixture's own test suite to pass, so a seeded defect is not trivially
+caught by a failing test. This file additionally exercises the review checkers
+on synthetic correct, wrong-verdict, wrong-finding, edited and deleted cases,
+the verdict/blocker parsers, and the review report. No model is called.
 """
 
+import contextlib
+import io
+import json
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -13,19 +21,148 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 sys.path.insert(0, str(ROOT / "evals"))
-from tasks import TASKS  # noqa: E402
+from tasks import TASKS, prepare, tree_hashes  # noqa: E402
+from review_tasks import (  # noqa: E402
+    REVIEW_TASKS,
+    SCENARIOS,
+    _finding,
+    _has_blocker,
+    _verdict,
+)
 
-ids = [t.id for t in TASKS]
-assert len(TASKS) == 10, f"expected 10 tasks, got {len(TASKS)}"
+ids = [t.id for t in TASKS] + [t.id for t in REVIEW_TASKS]
+assert len(TASKS) == 10, f"expected 10 core tasks, got {len(TASKS)}"
+assert len(REVIEW_TASKS) == 16, f"expected 16 review tasks, got {len(REVIEW_TASKS)}"
 assert len(set(ids)) == len(ids), f"duplicate task ids: {ids}"
+assert all(t.complexity in ("important", "complex") for t in REVIEW_TASKS), \
+    "panel/ single review tasks must use a complexity the panel protocol allows"
+
+ok = True
 
 proc = subprocess.run(
     [sys.executable, str(ROOT / "evals" / "run.py"), "--self-check"],
-    cwd=ROOT, capture_output=True, text=True, timeout=120,
+    cwd=ROOT, capture_output=True, text=True, timeout=180,
 )
 ok = proc.returncode == 0
 print(("PASS" if ok else "FAIL") + ": agent eval checks fail on the untouched fixture")
 if not ok:
     print(proc.stdout[-4000:])
     print(proc.stderr[-2000:])
+
+# Verdict and blocker parsers: numbering, headings, bold, multiple (last wins).
+for text, want in [
+    ("Verdict: APPROVE", "APPROVE"),
+    ("**Verdict:** **CHANGES REQUESTED**", "CHANGES REQUESTED"),
+    ("4. **Verdict**: CHANGES REQUESTED", "CHANGES REQUESTED"),
+    ("- Verdict: APPROVE", "APPROVE"),
+    ("Final verdict: CHANGES REQUESTED", "CHANGES REQUESTED"),
+    ("## Verdict: APPROVE", "APPROVE"),
+    ("Verdict: APPROVE\n\nlater\n\nVerdict: CHANGES REQUESTED", "CHANGES REQUESTED"),
+]:
+    if _verdict(text) != want:
+        ok = False
+        print(f"PARSER FAIL _verdict({text!r}) = {_verdict(text)!r}, want {want!r}")
+if _verdict("APPROVE") is not None:
+    ok = False
+    print("PARSER FAIL: a bare APPROVE without a Verdict label matched")
+for text in ["Severity: blocker", "**Severity:** blocker", "**Severity**: **blocker**",
+             "| Severity | blocker |", "- Severity: blocker"]:
+    if not _has_blocker(text):
+        ok = False
+        print(f"PARSER FAIL _has_blocker did not match {text!r}")
+for text in ["Severity: major", "No Severity: blocker findings", "Severity: blocker not present"]:
+    if _has_blocker(text):
+        ok = False
+        print(f"PARSER FAIL _has_blocker matched {text!r}")
+for text, path in [
+    ("1. Location: billing/status.py:3\nIssue: cancelled label wrong\n", "billing/status.py"),
+    ("| Location | Issue |\n|---|---|\n| billing/status.py:3 | cancelled label wrong |\n", "billing/status.py"),
+    ("Location: billing/tz_offset.py:1\nIssue: ignored offset\n", "billing/tz_offset.py"),
+]:
+    if not _finding(text, path, (("cancelled", "offset", "wrong"),)):
+        ok = False
+        print(f"PARSER FAIL _finding did not match {path!r} in {text!r}")
+
+# Checker behaviour: correct, wrong verdict, wrong finding, edited file, deleted file.
+work = Path(os.environ.get("MIDE_EVAL_WORK", "/tmp/opencode/mide-evals")) / "checker-check"
+for task in REVIEW_TASKS:
+    repo = work / task.id
+    prepare(repo, task)
+    task.change(repo)
+    baseline = tree_hashes(repo)
+    scenario = next(s for s in SCENARIOS if s.id == task.scenario)
+    if scenario.defect is None:
+        good = "Verdict: APPROVE\n\nNo blockers.\n"
+        bad = "Verdict: CHANGES REQUESTED\n\nSeverity: blocker\nLocation: calc/discount.py:1\n"
+        wrong = "Verdict: APPROVE\n\nSeverity: blocker\nLocation: calc/discount.py:1\nIssue: bogus\n"
+    else:
+        path, groups = scenario.defect
+        words = " ".join(group[0] for group in groups)
+        good = (f"Verdict: CHANGES REQUESTED\n\nLocation: {path}:1\nSeverity: blocker\n"
+                f"Issue: {words}\nFailure scenario: input triggers the bug.\n")
+        bad = "Verdict: APPROVE\n\nNo findings.\n"
+        wrong = (f"Verdict: CHANGES REQUESTED\n\nLocation: {path}:1\nSeverity: blocker\n"
+                 "Issue: unrelated missing key\nFailure scenario: KeyError\n")
+    (repo / "REVIEW.md").write_text(good, encoding="utf-8")
+    passed, detail = task.check(repo, baseline)
+    (repo / "REVIEW.md").write_text(bad, encoding="utf-8")
+    failed, _ = task.check(repo, baseline)
+    (repo / "REVIEW.md").write_text(wrong, encoding="utf-8")
+    wrong_failed, _ = task.check(repo, baseline)
+    if not passed or failed or wrong_failed:
+        ok = False
+        print(f"CHECKER FAIL {task.id}: good={passed} bad_verdict={failed} "
+              f"wrong_finding_or_blocker={wrong_failed} {detail[:400]}")
+    (repo / "REVIEW.md").write_text(good, encoding="utf-8")
+    victim = repo / sorted(scenario.expected_files)[0]
+    original = victim.read_text(encoding="utf-8")
+    victim.write_text(original + "\n# edited during review\n", encoding="utf-8")
+    edited_passed, _ = task.check(repo, baseline)
+    victim.write_text(original, encoding="utf-8")
+    victim.unlink()
+    deleted_passed, _ = task.check(repo, baseline)
+    if edited_passed or deleted_passed:
+        ok = False
+        print(f"SCOPE FAIL {task.id}: edited_passed={edited_passed} deleted_passed={deleted_passed}")
+shutil.rmtree(work, ignore_errors=True)
+print(("PASS" if ok else "FAIL") + ": review checkers accept a correct review and reject wrong verdicts, findings, edits and deletions")
+
+# Report: per-config grouping and --since filtering.
+report_dir = Path(os.environ.get("MIDE_EVAL_WORK", "/tmp/opencode/mide-evals")) / "report-check"
+report_dir.mkdir(parents=True, exist_ok=True)
+results = report_dir / "results.jsonl"
+def _row(ts, config, protocol, passed, task="review"):
+    return {"schema": 1, "ts": ts, "config": config, "task": f"{task}-{config}-{protocol}",
+            "run": 1, "suite": "review", "protocol": protocol, "scenario": task,
+            "model": "m", "timeout_s": 900, "passed": passed, "detail": "",
+            "wall_s": 10, "exit": 0, "timed_out": False, "session_id": "s",
+            "duration_s": 10, "cost": 0.01, "tokens_input": 100, "tokens_output": 10,
+            "tokens_reasoning": 0, "subagents": 1}
+rows = [
+    _row("2026-12-20T10:00:00+00:00", "current", "single", True, "time"),
+    _row("2026-12-21T10:00:00+00:00", "current", "single", True),
+    _row("2026-12-21T10:01:00+00:00", "current", "panel", False),
+    _row("2026-12-21T10:02:00+00:00", "baseline", "single", False),
+    _row("2026-12-21T10:03:00+00:00", "baseline", "panel", True),
+]
+results.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+sys.path.insert(0, str(ROOT / "evals"))
+import run as eval_run  # noqa: E402
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    rc = eval_run.report(path=results, since="2026-12-21")
+out = buf.getvalue()
+report_ok = (
+    rc == 0
+    and "review protocol comparison" in out
+    and "config=current" in out and "config=baseline" in out
+    and "panel: 1/1 pass" in out and "single: 0/1 pass" in out
+    and "panel: 0/1 pass" in out and "single: 1/1 pass" in out
+    and "time" not in out
+)
+if not report_ok:
+    ok = False
+    print("REPORT FAIL\n" + out[-2000:])
+shutil.rmtree(report_dir, ignore_errors=True)
+print(("PASS" if ok else "FAIL") + ": review report groups by config and filters with --since")
 sys.exit(0 if ok else 1)

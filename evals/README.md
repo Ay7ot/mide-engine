@@ -67,6 +67,61 @@ agent's diff and `git status` behave normally.
 
 `--self-check` proves no check passes on the untouched fixture.
 
+## Review protocol suite (single reviewer vs panel)
+
+`--suite review` adds 16 tasks: eight review scenarios x two protocols. Each
+scenario commits a small change on a `base` tag; the agent reviews `base..HEAD`
+and writes `REVIEW.md`. The `single` variant invokes one reviewer; the `panel`
+variant loads `panel-review` and spawns four independent lens reviewers, then
+synthesizes. Both share the fixture, check and the same model configuration;
+only the protocol instruction differs.
+
+| Scenario | Seeded defect (expected finding) |
+|---|---|
+| `review-*-state` | `cancelled` status renders under the wrong label |
+| `review-*-time` | next-charge date ignores the customer timezone offset |
+| `review-*-cardinality` | total counts lines instead of line quantities |
+| `review-*-money` | retry drops the idempotency key and can double charge |
+| `review-*-system-design` | `lru_cache(maxsize=None)` with no invalidation or bound |
+| `review-*-data` | profile currency is hardcoded instead of read from the user |
+| `review-*-offbyone` | `last_n(items, 0)` returns every item |
+| `review-*-clean` | no defect; must APPROVE without a blocker (false-positive check) |
+
+Every prompt includes a work order, acceptance criteria, the changed-file list,
+the system design block and raw test output, so the reviewer packet covers the
+plan, acceptance criteria, system design evidence and verification (pre-flight,
+project rules and sensitive-path flags are not part of the eval packet). A
+defect scenario passes when `REVIEW.md` ends with
+`Verdict: CHANGES REQUESTED`, has a `Location:` line for the expected path with
+a matching finding near it, and the reviewer changed, deleted or added no source
+files. The clean scenario passes when the verdict is `APPROVE` with no blocker.
+The fixture's own tests pass in every scenario, so the defect is not caught by a
+failing test.
+
+Start small, then widen. These commands call real models; use one model
+configuration for both protocols (`--model` and `--flatten-model`):
+
+```sh
+python3 evals/run.py --self-check
+python3 evals/run.py --config current --suite review \
+  --tasks review-single-state,review-panel-state --runs 1 \
+  --model opencode-go/mimo-v2.6-flash --flatten-model opencode-go/mimo-v2.6-flash
+```
+
+For a 2 to 3 day test, run a subset each day with the same model flags (for
+example one protocol pair per lens, or all scenarios with `--runs 1` per day).
+Rows append to `results.jsonl` with UTC timestamps and the protocol/scenario
+metadata; `--report --since YYYY-MM-DD` slices the window and adds a
+per-scenario `single` vs `panel` table with pass rate, cost, wall clock and
+subagent count.
+
+Decision rule (recorded in `docs/decisions/2026-12-21-panel-review-and-review-eval.md`):
+switch the default to the panel only if the window shows higher protocol pass
+rate (seeded-defect recall without clean-change false blockers) at an acceptable
+cost and wall-clock increase. Until then the single reviewer stays the default.
+Eight scenarios is a small sample; repeat any scenario where the protocols
+disagree before treating it as a result.
+
 ## Results
 
 `/tmp/opencode/mide-evals/results.jsonl` by default, one row per run. Override the

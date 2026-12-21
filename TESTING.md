@@ -32,7 +32,7 @@ python3 tests/test_ruleset.py
 | `tests/test_claude_sync.sh` | Claude Code adapter output, model tiers, guard hook allow/deny behavior, MCP hooks, legacy migration, health checks |
 | `tests/test_mcp.sh` | `mide-memory` MCP JSON-RPC tools, state/task behavior, legacy env and DB migration, path and permission safety |
 | `tests/test_runtime.py` | autonomous runtime store, policy, tick, observers, executor, digest, fake systemd units, CLI |
-| `tests/test_evals.py` | eval task harness self-check: every task check fails on the untouched fixture without calling a model |
+| `tests/test_evals.py` | eval task harness self-check (core and review suites): every task check fails on the untouched fixture, review fixtures keep green tests, and review checkers accept a correct review and reject a wrong verdict, without calling a model |
 | `tests/test_ruleset.py` | `.github/ruleset.json` branch protection policy guard |
 
 ## Deliberately not covered

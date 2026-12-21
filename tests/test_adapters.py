@@ -414,12 +414,12 @@ def denies(*keys):
 # asserted to pass through verbatim. Procedure now lives in skills, so the
 # requirement checks below point at the skill each agent must reference.
 REQUIRED_SKILLS = {
-    "lead": ["project-planning", "architecture-analysis", "memory-hygiene", "diagrams", "work-order", "system-design-review", "pr-artifacts", "design-canon", "product-ui-design"],
+    "lead": ["project-planning", "architecture-analysis", "memory-hygiene", "diagrams", "work-order", "system-design-review", "pr-artifacts", "design-canon", "product-ui-design", "panel-review"],
     "builder": ["test-driven-development", "simplify", "verification-before-completion", "work-order", "system-design-review", "pr-artifacts", "design-canon", "product-ui-design"],
     "explorer": ["repository-exploration"],
     "researcher": ["technical-research", "system-design-review"],
     "architect": ["architecture-analysis", "diagrams", "system-design-review"],
-    "reviewer": ["code-review", "security-review", "system-design-review", "pr-artifacts", "design-canon", "product-ui-design"],
+    "reviewer": ["code-review", "security-review", "system-design-review", "pr-artifacts", "design-canon", "product-ui-design", "panel-review"],
     "security": ["security-review", "pr-artifacts"],
     "tester": ["testing", "verification-before-completion", "system-design-review", "pr-artifacts"],
 }
@@ -2067,6 +2067,58 @@ with tempfile.TemporaryDirectory() as t:
         code = exc.code
     check("health reports an unreadable guard", "unreadable" in buf.getvalue(), buf.getvalue())
     check("health exits nonzero on an unreadable guard", code == 1, code)
+
+print("test_adapters: panel review protocol")
+panel_body = next(s for s in src.skills if s.name == "panel-review").body
+NINE_SEMANTIC_PASSES = [
+    "Surface inventory", "Data provenance", "State matrix", "Cardinality", "Time",
+    "Copy truth", "Optional-field render", "Money and concurrency", "System design",
+]
+panel_lenses = {"**Data and state**", "**Time and copy**",
+                "**Money, concurrency and boundaries**", "**System design and intent**"}
+panel_pass_cells = []
+for line in panel_body.splitlines():
+    if not line.startswith("| **"):
+        continue
+    cells = [c.strip() for c in line.strip("|").split("|")]
+    if len(cells) >= 3 and cells[0] in panel_lenses:
+        panel_pass_cells.append(cells[1])
+ALL_CODE_REVIEW_PASSES = NINE_SEMANTIC_PASSES + [
+    "Intent", "Line by line", "Removed behaviour", "Callers and callees", "Security",
+    "Data and concurrency", "Compatibility", "Failure handling", "Duplication",
+    "Weight", "Root cause vs patch", "Project rules", "Tests", "Cross-boundary pass",
+]
+pass_counts = {}
+for cell in panel_pass_cells:
+    for name in (part.strip() for part in cell.split(",")):
+        pass_counts[name] = pass_counts.get(name, 0) + 1
+bad_passes = [p for p in ALL_CODE_REVIEW_PASSES if pass_counts.get(p) != 1]
+check("panel-review lens table assigns every code-review pass exactly once",
+      len(panel_pass_cells) == 4 and not bad_passes,
+      {"lens_rows": len(panel_pass_cells), "bad": bad_passes})
+check("panel-review carries the fail-closed aggregation mapping",
+      all(x in panel_body for x in [
+          "any lens verdict CHANGES REQUESTED",
+          "Verdict: SAFE",
+          "ISSUES FOUND",
+          "blocks approval",
+          "missing lens",
+      ]),
+      "aggregation language missing")
+agents_by_name = {a.name: a for a in src.agents}
+check("lead and reviewer prompts reference panel-review",
+      "`panel-review`" in agents_by_name["lead"].body
+      and "`panel-review`" in agents_by_name["reviewer"].body)
+review_cmd_panel = next(c for c in src.commands if c.name == "review").body
+check("review command treats panel/single as standalone selector tokens",
+      "standalone token" in review_cmd_panel and "not a substring inside a path or branch name" in review_cmd_panel)
+check("review command carries the panel fail-closed aggregation",
+      all(x in review_cmd_panel for x in [
+          "any lens verdict CHANGES REQUESTED",
+          "Verdict: SAFE",
+          "ISSUES FOUND",
+          "blocks approval",
+      ]))
 
 print(f"\ntest_adapters: {passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

@@ -107,6 +107,14 @@ design and its tradeoffs.
    against parameter, timestamp precision, client/server boundary, bundle
    boundary, serialization, and concurrency token precision. The reviewer runs
    the semantic passes, including the system design pass for triggered changes.
+   For Important or Complex changes the lead can select the `panel-review`
+   skill instead: four independent lens reviewers spawned concurrently with
+   the same packet, then synthesized. Any lens verdict CHANGES REQUESTED or any
+   blocker from any lens means CHANGES REQUESTED. Security clears only with
+   `Verdict: SAFE`; `ISSUES FOUND` or any critical or high finding blocks. A
+   missing, failed or timed-out lens blocks approval (CHANGES REQUESTED), not a pass. The
+   default stays one reviewer until the `evals/` review suite shows the panel
+   performs better.
    When a work order asks for pull request evidence, the lead publishes a
    Markdown or self-contained HTML artifact to the PR's Artifacts tab pinned to
    the reviewed head SHA with the `pr-artifacts` skill (the `gh-pr-artifact`

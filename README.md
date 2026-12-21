@@ -267,7 +267,14 @@ source for its external facts; every absent component has a reason. A
 `research pending` external row blocks the review. It
 returns a coverage table with the verdict. A review
 without the table is incomplete. A change is not merged with an unresolved
-blocker. When the PR is open, the lead fetches the Vercel review comments and
+blocker. For Important or Complex changes the lead can run the `panel-review`
+skill instead: four independent lens reviewers spawned concurrently and
+synthesized into one head-pinned verdict. Any lens verdict CHANGES REQUESTED or
+any blocker from any lens means CHANGES REQUESTED; security clears only with
+`Verdict: SAFE`, and `ISSUES FOUND` or any critical or high finding blocks; a
+missing, failed or timed-out lens blocks approval, not a pass. The single reviewer stays
+the default until the review eval shows the panel performs better.
+When the PR is open, the lead fetches the Vercel review comments and
 resolves every finding and records why a false positive is one; an open thread
 blocks the merge.
 
@@ -296,7 +303,9 @@ substantial cost. Everything else is inferred autonomously.
 
 `evals/` holds a deterministic task-completion harness for comparing two agent
 configurations (ten tasks, baseline vs current, pass rate plus cost and token
-counts). It calls real models, so it is not part of CI. See
+counts) and a `review` suite that compares the single-reviewer protocol against
+the multi-lens panel on seeded defects and a clean change. It calls real
+models, so it is not part of CI. See
 [evals/README.md](evals/README.md).
 
 ---
