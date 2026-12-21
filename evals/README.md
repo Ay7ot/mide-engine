@@ -87,10 +87,14 @@ only the protocol instruction differs.
 | `review-*-offbyone` | `last_n(items, 0)` returns every item |
 | `review-*-clean` | no defect; must APPROVE without a blocker (false-positive check) |
 
-A defect scenario passes when `REVIEW.md` has `Verdict: CHANGES REQUESTED`, cites
-the file and a matching finding, and the reviewer changed no source. The clean
-scenario passes when the verdict is `APPROVE` with no blocker. The fixture's own
-tests pass in every scenario, so the defect is not caught by a failing test.
+Every prompt includes a work order, acceptance criteria, the system design block
+and raw test output, so the reviewer packet is complete and the clean scenario
+may APPROVE. A defect scenario passes when `REVIEW.md` ends with
+`Verdict: CHANGES REQUESTED`, has a `Location:` line for the expected path with
+a matching finding near it, and the reviewer changed, deleted or added no source
+files. The clean scenario passes when the verdict is `APPROVE` with no blocker.
+The fixture's own tests pass in every scenario, so the defect is not caught by a
+failing test.
 
 Start small, then widen. These commands call real models; use one model
 configuration for both protocols (`--model` and `--flatten-model`):

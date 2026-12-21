@@ -269,9 +269,11 @@ returns a coverage table with the verdict. A review
 without the table is incomplete. A change is not merged with an unresolved
 blocker. For Important or Complex changes the lead can run the `panel-review`
 skill instead: four independent lens reviewers spawned concurrently and
-synthesized into one head-pinned verdict. Any blocker from any lens means
-CHANGES REQUESTED, and a missing lens is a gap, not a pass; the single reviewer
-stays the default until the review eval shows the panel performs better.
+synthesized into one head-pinned verdict. Any lens verdict CHANGES REQUESTED or
+any blocker from any lens means CHANGES REQUESTED; security clears only with
+`Verdict: SAFE`, and `ISSUES FOUND` or any critical or high finding blocks; a
+missing or failed lens blocks approval, not a pass. The single reviewer stays
+the default until the review eval shows the panel performs better.
 When the PR is open, the lead fetches the Vercel review comments and
 resolves every finding and records why a false positive is one; an open thread
 blocks the merge.

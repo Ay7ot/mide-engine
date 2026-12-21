@@ -19,31 +19,33 @@ Same packet as `code-review`:
 ## Lenses
 Spawn one `reviewer` subagent per lens in parallel. Each agent runs only its lens's passes from `code-review` (plus `system-design-review` for the system design lens), writes a concrete failure scenario for every finding, and returns a coverage table for its slice.
 
-| Lens | Passes | Look for |
+| Lens | Semantic passes | Look for |
 |---|---|---|
-| **Data and state** | Data provenance, state matrix, optional-field render | Wrong field or hardcoded value shadowing data, a status or label or gate that lies, a details control that fails to open |
-| **Time and copy** | Time, copy truth, removed behaviour, compatibility | Day/month/DST/UTC boundary, local vs UTC, promised behavior the code path does not implement, deleted guard or error path |
-| **Money, concurrency and boundaries** | Money and concurrency, cross-boundary pass, callers and callees, failure handling | Retry without idempotency, double submit, partial failure, DB type vs parameter, timestamp precision, serialization, concurrency token, broken caller contract |
-| **System design and intent** | System design, intent, project rules, weight and root cause | Component without the failure it removes, the failure it introduces, signal, owner or rollback; unsourced or `research pending` external row; cache without invalidation; queue without idempotency; retry without a budget; drift from the approved plan or architecture |
+| **Data and state** | Surface inventory, Data provenance, State matrix, Optional-field render, Cardinality | Missed entry point, wrong field or hardcoded value shadowing data, a status or label or gate that lies, a details control that fails to open, a join or count that collapses a one-to-many |
+| **Time and copy** | Time, Copy truth | Day/month/DST/UTC boundary, local vs UTC, promised behavior the code path does not implement |
+| **Money, concurrency and boundaries** | Money and concurrency, cross-boundary pass, Callers and callees, Removed behaviour, Failure handling, Compatibility | Retry without idempotency, double submit, partial failure, DB type vs parameter, timestamp precision, serialization, concurrency token, broken caller contract, deleted guard or error path |
+| **System design and intent** | System design, Intent, Project rules, Weight and root cause, Duplication, Tests | Component without the failure it removes, the failure it introduces, signal, owner or rollback; unsourced or `research pending` external row; cache without invalidation; queue without idempotency; retry without a budget; drift from the approved plan or architecture; a rule violation or missing meaningful test |
 
-When the change touches auth, payments, PII or PHI, data or migrations, concurrency, build config, public APIs, dependencies, secrets, infrastructure or deployment, also invoke the `security` agent. It is a gate, not a fifth lens; its findings join the synthesis.
+Every mandatory semantic pass above (Surface inventory, Data provenance, State matrix, Optional-field render, Cardinality, Time, Copy truth, Money and concurrency, System design) is owned by exactly one lens. General passes (line by line, callers and callees, removed behaviour, compatibility, failure handling, duplication, weight, root cause, project rules, tests) apply inside each lens for the code it reads.
+
+When the change touches auth, payments, PII or PHI, data or migrations, concurrency, build config, public APIs, dependencies, secrets, infrastructure or deployment, also invoke the `security` agent. It is a gate, not a fifth lens; its findings join the synthesis. The security agent clears only with `Verdict: SAFE`; `Verdict: ISSUES FOUND` or any critical or high finding blocks.
 
 ## Dispatch
 - Spawn the four lens reviewers concurrently, one task per lens, each with its own context. Do not share one lens's findings with another before they report.
 - Each lens returns findings with severity (blocker / major / minor / nit), location (path:line), issue, concrete failure scenario, suggested fix; coverage rows for its passes (`yes` with count or `n/a` with reason); and a lens verdict (APPROVE / CHANGES REQUESTED).
-- A lens that fails, times out or returns no coverage is a gap, not a pass. Re-run it or record the review as conditional.
-- Security findings join the same synthesis.
+- A lens that fails, times out or returns no coverage is a gap, not a pass. It blocks approval: re-run it or issue CHANGES REQUESTED naming the missing lens. Do not record "conditional" as a verdict; the only verdicts are APPROVE and CHANGES REQUESTED.
+- Security findings join the same synthesis; security clears only with `Verdict: SAFE`, and `ISSUES FOUND` or any critical or high finding blocks.
 
 ## Synthesis
 - Merge duplicates (same defect, same place, same reason). Keep findings that state a concrete failure scenario; label unconfirmed ones as inference.
 - Rank by severity: correctness and security first, then data, then cleanup.
-- **Verdict:** any blocker from any lens or the security agent means CHANGES REQUESTED. APPROVE requires every configured lens to have reported, the security agent to have cleared when triggered, and no unresolved blocker. A missing lens or a `research pending` external row blocks approval.
+- **Verdict:** any lens verdict CHANGES REQUESTED or any blocker from any lens means CHANGES REQUESTED. APPROVE requires every configured lens to have reported APPROVE, the security agent to have cleared with `Verdict: SAFE` when triggered, and no unresolved blocker or critical/high security finding. A missing, failed or timed-out lens, or a `research pending` external row, blocks approval; issue CHANGES REQUESTED naming the gap.
 - The verdict is for the pinned head SHA. Name that SHA in the output.
 - The lead owns the synthesized verdict. Reviewers never edit source and never fix findings.
 
 ## Output
 Start with the head SHA, then:
-1. The merged coverage table (all nine passes, with the lens that ran each).
+1. The merged coverage table (all nine mandatory semantic passes, with the lens that ran each).
 2. Findings, severity-ranked, each tagged with its lens.
 3. Lens verdicts and any disagreements.
 4. **Verdict**: APPROVE or CHANGES REQUESTED, the blockers, the head SHA covered, and any scope or lens that could not be reviewed.
@@ -51,8 +53,9 @@ Start with the head SHA, then:
 ## Checklist
 - [ ] Head SHA pinned; exact diff and packet built before dispatch
 - [ ] Four lens reviewers spawned concurrently with the same packet and separate contexts
-- [ ] Security agent invoked when a sensitive path is touched
-- [ ] Every lens returned findings and coverage for its passes; missing lens recorded as a gap
+- [ ] Security agent invoked when a sensitive path is touched; only `Verdict: SAFE` clears it
+- [ ] Every lens returned findings and coverage for its passes; a missing lens blocks approval and is named
 - [ ] Duplicates merged, findings ranked, every blocker has a concrete failure scenario
-- [ ] Verdict pinned to the head SHA; APPROVE requires all lenses and no blocker
-- [ ] No source edits during review; no finding silently fixed
+- [ ] Every mandatory semantic pass is covered by its owning lens
+- [ ] Any lens verdict CHANGES REQUESTED or blocker means CHANGES REQUESTED; APPROVE requires all lenses and security clearance
+- [ ] Verdict pinned to the head SHA; no source edits during review; no finding silently fixed

@@ -9,7 +9,7 @@ Run the Mide review workflow. Scope: $ARGUMENTS
 
 ## Steps
 1. Read `~/Mide/PRINCIPLES.md`, `~/Mide/data/USER.md`, and the project `AGENTS.md` if present.
-2. Determine the scope of the review from `$ARGUMENTS`. If the word `panel` or `single` appears, treat it as a protocol selector rather than part of the path or ref. Protocol: single reviewer is the default; `panel` selects `panel-review` in step 6; `single` forces one reviewer even if a panel is requested elsewhere.
+2. Determine the scope of the review from `$ARGUMENTS`. Split `$ARGUMENTS` on whitespace; only an exact standalone token `panel` or `single` is a protocol selector and is removed before resolving scope, not a substring inside a path or branch name (for example `src/panel.py` is a path). Protocol: single reviewer is the default; `panel` selects `panel-review` in step 6; `single` forces one reviewer even if a panel is requested elsewhere.
    - If empty or "current changes": review the uncommitted diff (`git diff`) and staged changes.
    - If "branch" or a branch name: review changes on the current branch vs its base (e.g., `git diff main...HEAD`).
    - If "PR" or a PR URL/number: fetch the PR diff via `gh` if available and review it. When the `gh pr-artifact` extension is available, list the PR's artifacts for the head SHA and unassociated fallbacks (`gh pr-artifact list <PR> --repo OWNER/REPO --commit current --json number,name,type,commitOid,updatedAt`) as described in the `pr-artifacts` skill, then check each returned `commitOid` against the head SHA; otherwise use the REST API fallback. A failed listing is a failure, not an empty list.
@@ -38,7 +38,7 @@ Run the Mide review workflow. Scope: $ARGUMENTS
 - The verdict is valid only for the head SHA. A moving branch is not reviewed.
 - The review is not complete without verification evidence or an explicit statement of what could not be verified. Author-reported results are not verified.
 - The semantic passes, including the system design pass for triggered changes, and the coverage table are mandatory. No coverage table, no verdict.
-- Panel protocol: any blocker from any lens or the triggered security agent means CHANGES REQUESTED; a missing, failed or timed-out lens is a gap, not a pass. APPROVE requires every lens and the security clearance when triggered. The single reviewer stays the default until the `evals/` review suite shows the panel wins.
+- Panel protocol: any lens verdict CHANGES REQUESTED or any blocker from any lens means CHANGES REQUESTED. The security agent clears only with `Verdict: SAFE`; `ISSUES FOUND` or any critical or high finding blocks. A missing, failed or timed-out lens is a gap and blocks approval (CHANGES REQUESTED naming the gap), not a pass. APPROVE requires every configured lens and security clearance when triggered. The single reviewer stays the default until the `evals/` review suite shows the panel wins.
 - Review threads are a second gate, not a replacement for the reviewer. Resolve every conversation; a dismissal does not resolve it.
 - Prefer deterministic verification: tests, typecheck, lint, clean build, and CI status. Report the command and result.
 - Do not edit code during review unless the user asks for fixes.

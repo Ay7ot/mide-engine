@@ -414,12 +414,12 @@ def denies(*keys):
 # asserted to pass through verbatim. Procedure now lives in skills, so the
 # requirement checks below point at the skill each agent must reference.
 REQUIRED_SKILLS = {
-    "lead": ["project-planning", "architecture-analysis", "memory-hygiene", "diagrams", "work-order", "system-design-review", "pr-artifacts", "design-canon", "product-ui-design"],
+    "lead": ["project-planning", "architecture-analysis", "memory-hygiene", "diagrams", "work-order", "system-design-review", "pr-artifacts", "design-canon", "product-ui-design", "panel-review"],
     "builder": ["test-driven-development", "simplify", "verification-before-completion", "work-order", "system-design-review", "pr-artifacts", "design-canon", "product-ui-design"],
     "explorer": ["repository-exploration"],
     "researcher": ["technical-research", "system-design-review"],
     "architect": ["architecture-analysis", "diagrams", "system-design-review"],
-    "reviewer": ["code-review", "security-review", "system-design-review", "pr-artifacts", "design-canon", "product-ui-design"],
+    "reviewer": ["code-review", "security-review", "system-design-review", "pr-artifacts", "design-canon", "product-ui-design", "panel-review"],
     "security": ["security-review", "pr-artifacts"],
     "tester": ["testing", "verification-before-completion", "system-design-review", "pr-artifacts"],
 }
@@ -2067,6 +2067,39 @@ with tempfile.TemporaryDirectory() as t:
         code = exc.code
     check("health reports an unreadable guard", "unreadable" in buf.getvalue(), buf.getvalue())
     check("health exits nonzero on an unreadable guard", code == 1, code)
+
+print("test_adapters: panel review protocol")
+panel_body = next(s for s in src.skills if s.name == "panel-review").body
+NINE_SEMANTIC_PASSES = [
+    "Surface inventory", "Data provenance", "State matrix", "Cardinality", "Time",
+    "Copy truth", "Optional-field render", "Money and concurrency", "System design",
+]
+check("panel-review assigns all nine mandatory semantic passes to lenses",
+      all(p in panel_body for p in NINE_SEMANTIC_PASSES),
+      [p for p in NINE_SEMANTIC_PASSES if p not in panel_body])
+check("panel-review carries the fail-closed aggregation mapping",
+      all(x in panel_body for x in [
+          "any lens verdict CHANGES REQUESTED",
+          "Verdict: SAFE",
+          "ISSUES FOUND",
+          "blocks approval",
+          "missing lens",
+      ]),
+      "aggregation language missing")
+agents_by_name = {a.name: a for a in src.agents}
+check("lead and reviewer prompts reference panel-review",
+      "`panel-review`" in agents_by_name["lead"].body
+      and "`panel-review`" in agents_by_name["reviewer"].body)
+review_cmd_panel = next(c for c in src.commands if c.name == "review").body
+check("review command treats panel/single as standalone selector tokens",
+      "standalone token" in review_cmd_panel and "not a substring inside a path or branch name" in review_cmd_panel)
+check("review command carries the panel fail-closed aggregation",
+      all(x in review_cmd_panel for x in [
+          "any lens verdict CHANGES REQUESTED",
+          "Verdict: SAFE",
+          "ISSUES FOUND",
+          "blocks approval",
+      ]))
 
 print(f"\ntest_adapters: {passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

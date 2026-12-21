@@ -222,13 +222,13 @@ def session_metrics(repo: Path, start_ms: int, db: Path) -> dict:
 def run_one(config: str, task, index: int, engine: Path, home: Path,
             config_home: Path, model: str | None, flatten_model: str | None,
             timeout_override: int, dry: bool) -> dict:
-    from tasks import prepare
+    from tasks import prepare, tree_hashes
 
     run_dir = WORK / "runs" / config / task.id / str(index)
     if run_dir.exists():
         shutil.rmtree(run_dir)
     repo = run_dir / "repo"
-    baseline = prepare(repo, task)
+    prepare(repo, task)
     env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(config_home),
                XDG_DATA_HOME=str(home / ".local" / "share"), PWD=str(repo),
                MIDE_DATA=str(engine / "data"),
@@ -241,10 +241,21 @@ def run_one(config: str, task, index: int, engine: Path, home: Path,
         task.change(repo)
         _git_checked(repo, env, "add", "-A")
         _git_checked(repo, env, "commit", "-q", "-m", "eval change")
+    # Snapshot the reviewed tree after the scenario change and before the agent
+    # runs, so an edit or deletion of a scenario file is detected by the check.
+    baseline = tree_hashes(repo)
+    verification = ""
+    if getattr(task, "change", None) is not None and not dry:
+        tests_ok, tests_out = _repo_tests(repo)
+        verification = (
+            "\nRaw verification output already run at the reviewed commit "
+            "(`python3 -m unittest discover -s tests -q`): "
+            f"{'PASS' if tests_ok else 'FAIL'}\n{tests_out}\n"
+        )
     prompt = ("You are in an isolated evaluation sandbox. Your working directory is the project under "
               "evaluation; work only inside it. Do not read or edit the Mide engine repository. "
               "Complete the task without asking questions; make reasonable assumptions. Do not access "
-              "the network.\n\n" + task.prompt)
+              "the network.\n\n" + task.prompt + verification)
     # A static title skips OpenCode's title-generation call, which uses a small
     # default model and fails the whole run when that endpoint is unavailable.
     cmd = ["opencode", "run", "--standalone", "--agent", "lead", "--format", "json", "--auto",
@@ -297,7 +308,7 @@ def _repo_tests(repo: Path) -> tuple[bool, str]:
 
 
 def self_check() -> int:
-    from tasks import TASKS, prepare
+    from tasks import TASKS, prepare, tree_hashes
     from review_tasks import REVIEW_TASKS
     log("self-check: every check must FAIL on the untouched fixture")
     bad = []
@@ -307,6 +318,7 @@ def self_check() -> int:
         change = getattr(task, "change", None)
         if change is not None:
             change(repo)
+            baseline = tree_hashes(repo)
             tests_ok, tests_out = _repo_tests(repo)
             if not tests_ok:
                 log(f"  BAD {task.id}: fixture tests fail\n{tests_out}")
@@ -373,43 +385,48 @@ def report(path: Path = RESULTS, since: str | None = None) -> int:
         outcomes = {}
         for config in configs:
             rs = [r for r in rows if r["task"] == task and r["config"] == config]
-            outcomes[config] = sum(1 for r in rs if r["passed"]) / len(rs) if rs else None
-        if len(set(outcomes.values())) > 1:
+            if rs:
+                outcomes[config] = sum(1 for r in rs if r["passed"]) / len(rs)
+        if len(outcomes) > 1 and len(set(outcomes.values())) > 1:
             log(f"DIFF {task}: " + ", ".join(f"{c}={v:.0%}" for c, v in outcomes.items()))
     review_rows = [r for r in rows if r.get("suite") == "review" or r.get("protocol")]
     if review_rows:
+        review_configs = sorted({r.get("config", "?") for r in review_rows})
         protocols = sorted({r.get("protocol") for r in review_rows if r.get("protocol")}) or ["panel", "single"]
         scenarios = sorted({r.get("scenario") or r["task"] for r in review_rows})
         log("")
         log("review protocol comparison (single vs panel):")
-        log(f"{'scenario':22}" + "".join(f"{p:>28}" for p in protocols))
-        for sc in scenarios:
-            cells = []
+        for cfg in review_configs:
+            cfg_rows = [r for r in review_rows if r.get("config", "?") == cfg]
+            log(f"config={cfg}")
+            log(f"{'scenario':22}" + "".join(f"{p:>28}" for p in protocols))
+            for sc in scenarios:
+                cells = []
+                for proto in protocols:
+                    rs = [r for r in cfg_rows
+                          if (r.get("scenario") or r["task"]) == sc and r.get("protocol") == proto]
+                    if not rs:
+                        cells.append("-")
+                        continue
+                    passed = sum(1 for r in rs if r["passed"])
+                    wall = statistics.median([r["wall_s"] for r in rs])
+                    costs = [r["cost"] for r in rs if r["cost"] is not None]
+                    cost = f"${statistics.median(costs):.3f}" if costs else "$?"
+                    subs = [r["subagents"] for r in rs if r["subagents"] is not None]
+                    sa = f" sa={statistics.median(subs):.0f}" if subs else ""
+                    cells.append(f"{passed}/{len(rs)} {wall:.0f}s {cost}{sa}")
+                if any(c != "-" for c in cells):
+                    log(f"{sc:22}" + "".join(f"{c:>28}" for c in cells))
             for proto in protocols:
-                rs = [r for r in review_rows
-                      if (r.get("scenario") or r["task"]) == sc and r.get("protocol") == proto]
+                rs = [r for r in cfg_rows if r.get("protocol") == proto]
                 if not rs:
-                    cells.append("-")
                     continue
-                passed = sum(1 for r in rs if r["passed"])
-                wall = statistics.median([r["wall_s"] for r in rs])
-                costs = [r["cost"] for r in rs if r["cost"] is not None]
-                cost = f"${statistics.median(costs):.3f}" if costs else "$?"
-                subs = [r["subagents"] for r in rs if r["subagents"] is not None]
-                sa = f" sa={statistics.median(subs):.0f}" if subs else ""
-                cells.append(f"{passed}/{len(rs)} {wall:.0f}s {cost}{sa}")
-            log(f"{sc:22}" + "".join(f"{c:>28}" for c in cells))
-        log("")
-        for proto in protocols:
-            rs = [r for r in review_rows if r.get("protocol") == proto]
-            if not rs:
-                continue
-            log(f"{proto}: {sum(1 for r in rs if r['passed'])}/{len(rs)} pass, "
-                f"${sum(r['cost'] or 0 for r in rs):.4f}, "
-                f"{sum(r['wall_s'] for r in rs):.0f}s, "
-                f"{sum(r['subagents'] or 0 for r in rs)} subagents, "
-                f"{sum(r['tokens_input'] or 0 for r in rs):,} in / "
-                f"{sum(r['tokens_output'] or 0 for r in rs):,} out")
+                log(f"  {proto}: {sum(1 for r in rs if r['passed'])}/{len(rs)} pass, "
+                    f"${sum(r['cost'] or 0 for r in rs):.4f}, "
+                    f"{sum(r['wall_s'] for r in rs):.0f}s, "
+                    f"{sum(r['subagents'] or 0 for r in rs)} subagents, "
+                    f"{sum(r['tokens_input'] or 0 for r in rs):,} in / "
+                    f"{sum(r['tokens_output'] or 0 for r in rs):,} out")
     return 0
 
 

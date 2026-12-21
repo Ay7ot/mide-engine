@@ -21,24 +21,32 @@ improve recall enough to justify the extra agents and tokens.
 
 1. Add `panel-review`, a protocol that spawns four independent `reviewer`
    agents concurrently, each with one lens from the existing pass list:
-   data-and-state, time-and-copy, money-concurrency-and-boundaries, and
-   system-design-and-intent. The triggered `security` agent stays a gate, not a
-   fifth lens.
+   data-and-state (including Surface inventory and Cardinality), time-and-copy,
+   money-concurrency-and-boundaries, and system-design-and-intent, so every
+   mandatory semantic pass has an owning lens. The triggered `security` agent
+   stays a gate, not a fifth lens.
 2. Each lens returns findings (severity, location, concrete failure scenario),
    coverage for its passes, and a lens verdict. The lead synthesizes: merge
-   duplicates, rank by severity, and aggregate. Any blocker from any lens or
-   the security agent means CHANGES REQUESTED; a missing, failed or timed-out
-   lens is a gap, not a pass. APPROVE requires all configured lenses and no
-   blocker. The verdict stays pinned to the head SHA.
+   duplicates, rank by severity, and aggregate. Any lens verdict CHANGES
+   REQUESTED or any blocker from any lens means CHANGES REQUESTED. Security
+   clears only with `Verdict: SAFE`; `ISSUES FOUND` or any critical or high
+   finding blocks. A missing, failed or timed-out lens is a gap and blocks
+   approval (CHANGES REQUESTED naming the gap), not a pass. APPROVE requires
+   every configured lens to report APPROVE and security clearance when
+   triggered, with no blocker. The verdict stays pinned to the head SHA.
 3. The panel is selectable (`/review panel`, or the `panel-review` skill) for
-   Important or Complex changes. The single reviewer remains the default until
-   the eval measures a better tradeoff.
+   Important or Complex changes. A standalone `panel` or `single` argument
+   token selects the protocol; substrings inside paths or refs do not. The
+   single reviewer remains the default until the eval measures a better
+   tradeoff.
 4. Add an eval suite (`evals/review_tasks.py`, `--suite review`) with eight
    review scenarios: seven seeded defects across the lenses plus one clean
    change to measure false blockers. Each scenario runs once with a single
    reviewer and once with the panel, same model configuration, and writes
-   `REVIEW.md`. Deterministic checks verify verdict, expected finding and that
-   no source was edited.
+   `REVIEW.md`. Deterministic checks verify the verdict, a finding near a
+   `Location:` line for the expected path, and that no source was edited or
+   deleted. Each prompt carries a work order, acceptance criteria, a system
+   design block and raw test output.
 5. Run the suite over a 2 to 3 day window (results append with UTC timestamps,
    `--report --since YYYY-MM-DD`). Switch the default to the panel only if the
    window shows a higher protocol pass rate (seeded-defect recall without
@@ -76,8 +84,13 @@ improve recall enough to justify the extra agents and tokens.
 - `python3 evals/run.py --self-check` proves every check fails without work and
   every review fixture's tests pass.
 - `python3 tests/test_evals.py` checks core and review task counts and exercises
-  each review checker against a correct and a wrong synthetic `REVIEW.md`.
-- Existing adapter and skill contract tests cover the new skill and prompts.
+  each review checker against correct, wrong-verdict, wrong-finding, edited and
+  deleted cases, the verdict/blocker parsers, and the config-grouped `--since`
+  report.
+- `tests/test_adapters.py` asserts the panel skill assigns all nine mandatory
+  semantic passes, carries the fail-closed aggregation mapping, is referenced by
+  the lead and reviewer prompts, and the review command treats `panel`/`single`
+  as standalone tokens.
 - The 2 to 3 day live run is the operator-run measurement; its numbers decide
   whether the single reviewer remains the default.
 
