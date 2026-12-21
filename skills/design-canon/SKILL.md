@@ -16,6 +16,7 @@ narrower skill that owns the detail.
 - Establishing, changing or reviewing a base design or its defaults.
 - Building or reviewing any screen, page or component where the rule matters.
 - Settling a disagreement between visual direction, density, hierarchy or motion.
+- For a dashboard, admin console, mobile app, product style choice or product surface, load `product-ui-design`.
 - Not for: one component's structure (`sidebar-design`, `shadcn`), tokens
   (`tailwind-design-system`), motion-only review (`animate`), an accessibility
   audit (`wcag-accessibility`) or copy. Use the operational skill after this one.

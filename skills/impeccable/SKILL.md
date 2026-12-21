@@ -19,7 +19,9 @@ Produce ready-to-ship frontend interfaces, not prototypes or starting points: re
 For a design language document, use `create-design-md`. For palette maths, use
 `better-colors`. For component-level detail, use `better-ui`. For motion review,
 use `animate`. For a full accessibility pass, use `wcag-accessibility`. For the
-foundational canon behind these rules, load `design-canon`.
+foundational canon behind these rules, load `design-canon`. For product
+surfaces and style selection, load `product-ui-design` first and follow its
+precedence; this skill's brand-page rules do not carry over to product surfaces.
 
 ## Setup, in order
 1. Load project context: the product brief, and the design document when one

@@ -16,7 +16,7 @@ metadata:
   and keyboard minimums (`better-accessibility`), a full accessibility audit
   (`wcag-accessibility`) or shadcn composition (`shadcn`). This skill owns
   sidebar structure, content and states. For the foundational canon, load
-  `design-canon`.
+  `design-canon`. For the whole product surface around it, use `product-ui-design`.
 
 ## Pick the role first
 - **Navigation**: destinations plus account. Quiet, shallow, always visible.

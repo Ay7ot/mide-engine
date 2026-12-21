@@ -40,6 +40,7 @@ is the skill's frontmatter description and its `When to use` section.
 | Skill | Use when |
 |---|---|
 | `design-canon` | setting or reviewing a base design, page or component, or choosing design defaults; the foundational canon behind the design skills |
+| `product-ui-design` | designing or reviewing a dashboard, admin console, mobile app or multi-step product flow, or choosing a visual style from a taxonomy |
 | `frontend-design` | building web components, pages or posters that need real design quality rather than a default look |
 | `design-taste-frontend` | building or redesigning a landing page, portfolio or marketing section |
 | `minimalist-ui` | the brief asks for a minimal, document-style or workspace-style UI |
@@ -196,7 +197,9 @@ listed). Each adapted skill carries `metadata.upstream` (source repo) and
 `design-canon` is an original synthesis of 24 published design sources
 (Müller-Brockmann, Bringhurst, Albers, Tufte, Norman, Rams and others), cited
 per source in its reference files; no upstream code is copied, short attributed
-quotations are used, and the rest is paraphrased and cited.
+quotations are used, and the rest is paraphrased and cited. `product-ui-design`
+is an original synthesis of product design-system patterns and its style
+taxonomy; primary sources are cited in its references.
 
 Adopted licences: **MIT** for coreyhaines31/marketingskills, mattpocock/skills,
 obra/superpowers, leonxlnx/taste-skill, jakubkrehel/skills, emilkowalski,

@@ -16,7 +16,9 @@ framework or vanilla CSS.
 - Modernising a dated site without a rewrite, or hardening it before launch.
 - For a brand-new page with no existing code, use `design-taste-frontend` or
   `frontend-design` instead.
-- For the foundational canon behind the audit, load `design-canon`.
+- For the foundational canon behind the audit, load `design-canon`. For product
+  surfaces (dashboards, admin, mobile), load `product-ui-design` first and follow
+  its precedence; this skill's site-upgrade directives do not carry over.
 
 ## Sequence
 1. **Scan.** Read the codebase. Identify the framework, styling method (Tailwind,

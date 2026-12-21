@@ -16,7 +16,8 @@ metadata:
 
 Materials, typography, multimodal feedback and the design foundations are in
 `references/apple-design-detail.md`. For the source canon behind these rules,
-load `design-canon`.
+load `design-canon`. For mobile product patterns beyond gestures, use
+`product-ui-design`.
 
 ## Core idea
 An interface feels alive when motion starts from the current on-screen value,

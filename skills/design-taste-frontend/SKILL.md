@@ -15,7 +15,8 @@ tables, not multi-step product UI.
 - Building a landing page, portfolio, marketing page or about page.
 - Redesigning one of those; `redesign-existing-projects` owns the audit pass.
 - A page looks templated and you need to find out why.
-- For the foundational canon behind the direction, load `design-canon`.
+- For the foundational canon behind the direction, load `design-canon`. For
+  product surfaces (dashboards, admin, mobile), use `product-ui-design`.
 
 ## Read the brief first
 Before writing code, infer what the user wants and state it in one line:

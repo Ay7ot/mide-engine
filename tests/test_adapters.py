@@ -414,12 +414,12 @@ def denies(*keys):
 # asserted to pass through verbatim. Procedure now lives in skills, so the
 # requirement checks below point at the skill each agent must reference.
 REQUIRED_SKILLS = {
-    "lead": ["project-planning", "architecture-analysis", "memory-hygiene", "diagrams", "work-order", "system-design-review", "pr-artifacts", "design-canon"],
-    "builder": ["test-driven-development", "simplify", "verification-before-completion", "work-order", "system-design-review", "pr-artifacts", "design-canon"],
+    "lead": ["project-planning", "architecture-analysis", "memory-hygiene", "diagrams", "work-order", "system-design-review", "pr-artifacts", "design-canon", "product-ui-design"],
+    "builder": ["test-driven-development", "simplify", "verification-before-completion", "work-order", "system-design-review", "pr-artifacts", "design-canon", "product-ui-design"],
     "explorer": ["repository-exploration"],
     "researcher": ["technical-research", "system-design-review"],
     "architect": ["architecture-analysis", "diagrams", "system-design-review"],
-    "reviewer": ["code-review", "security-review", "system-design-review", "pr-artifacts", "design-canon"],
+    "reviewer": ["code-review", "security-review", "system-design-review", "pr-artifacts", "design-canon", "product-ui-design"],
     "security": ["security-review", "pr-artifacts"],
     "tester": ["testing", "verification-before-completion", "system-design-review", "pr-artifacts"],
 }
@@ -1076,6 +1076,140 @@ check("project template and init-project carry the base design field and design-
       in (ROOT / "templates/project/context.md").read_text(encoding="utf-8")
       and "design-canon" in next(c for c in src.commands if c.name == "init-project").body
       and "Base design" in next(c for c in src.commands if c.name == "init-project").body)
+pui_skill = next(s for s in src.skills if s.name == "product-ui-design")
+pui_body = pui_skill.body
+pui_refs = {p.name: p.read_text(encoding="utf-8") for _, p in pui_skill.files}
+check("product-ui-design skill carries the sequence, production bar and references",
+      all(x in pui_body for x in [
+          "The design sequence", "Read the brief", "Pick the surface and archetype",
+          "Pick the style", "Set tokens", "Compose the layout",
+          "Build components and states", "Reach the production bar",
+          "Production bar", "Review output", "## Checklist",
+          "`references/style-selector.md`", "`references/dashboards.md`",
+          "`references/mobile.md`", "`design-canon`", "`impeccable`",
+          "`dataviz`", "`better-accessibility`", "`shadcn`"]))
+check("product-ui-design description covers dashboards, mobile, style and boundaries",
+      all(x in pui_skill.fm.get("description", "") for x in
+          ["dashboards", "mobile", "visual style", "Not for landing pages",
+           "single components", "full accessibility audits"])
+      and len(pui_skill.fm.get("description", "")) <= 300)
+check("product-ui-design precedence outranks style with floor and companions",
+      all(x in pui_body for x in
+          ["The floor and companion mechanics outrank style", "is the floor",
+           "landing-page rules", "Never stack",
+           "`apple-design`, `impeccable`", "`high-end-visual-design`, `minimalist-ui`"]))
+pui_families = ["Clean product", "Swiss / International", "Enterprise data-dense",
+                "Document / workspace minimal", "Material 3", "Apple HIG baseline",
+                "Fluent 2", "Bento / modular", "Accessible public-sector",
+                "Restrained high-end", "Editorial", "Neo-brutalist",
+                "Brutalist / raw", "Industrial / utilitarian", "Retro / terminal",
+                "Playful / toy", "Warm humanist", "Glassmorphism",
+                "Neumorphism / clay", "Skeuomorphic / tactile",
+                "Memphis / postmodern", "Y2K / retro-futurist",
+                "Cyberpunk / dark neon", "Art Deco", "Japanese minimal / emptiness",
+                "Scandinavian / humanist modern", "Data-dense terminal"]
+check("style-selector covers the style taxonomy, fit table, fingerprints and anti-fit",
+      all(x in pui_refs.get("style-selector.md", "") for x in
+          ["Choose in order", "Fit by product type", "Style families",
+           "Product baselines", "Expressive and brand-led", "Token fingerprints",
+           "Anti-fit"] + pui_families))
+pui_family_names = ["Clean product", "Swiss / International", "Enterprise data-dense",
+                    "Document / workspace minimal", "Material 3", "Apple HIG baseline",
+                    "Fluent 2", "Bento / modular", "Accessible public-sector",
+                    "Restrained high-end", "Editorial", "Neo-brutalist",
+                    "Brutalist / raw", "Industrial / utilitarian", "Retro / terminal",
+                    "Playful / toy", "Warm humanist", "Glassmorphism",
+                    "Neumorphism / clay", "Skeuomorphic / tactile",
+                    "Memphis / postmodern", "Y2K / retro-futurist",
+                    "Cyberpunk / dark neon", "Art Deco", "Japanese minimal / emptiness",
+                    "Scandinavian / humanist modern", "Data-dense terminal"]
+style_txt = pui_refs.get("style-selector.md", "")
+style_fam = re.findall(r"^- \*\*(.+?)\.\*\*", style_txt, re.M)
+style_canon = sorted(x.split(" (")[0] for x in style_fam)
+fit_rows = [l for l in style_txt.splitlines() if l.startswith("| ")
+            and "Product type" not in l and "---" not in l]
+fit_entries = []
+for row in fit_rows:
+    cells = [c.strip() for c in row.strip("|").split("|")]
+    if len(cells) == 3:
+        fit_entries += [e.strip() for c in cells[1:] for e in c.split(",")]
+check("style-selector names 27 distinct families and fit-table entries use them",
+      len(style_fam) == 27 and len(set(style_fam)) == 27
+      and style_canon == sorted(pui_family_names)
+      and fit_entries and all(e in pui_family_names for e in fit_entries))
+pui_code_terms = {"DESIGN.md", "display", "display: standalone",
+                  "env(safe-area-inset-*)", "inputmode", "prefers-reduced-motion",
+                  "scope", "start_url", "viewport-fit=cover", "width=device-width"}
+pui_skill_names = {s.name for s in src.skills}
+pui_ref_dir_names = {p.name for p in (ROOT / "skills/product-ui-design/references").glob("*.md")} \
+    | {p.name for p in (ROOT / "skills/design-canon/references").glob("*.md")}
+pui_bad_refs = []
+for name, text in [("SKILL.md", pui_body)] + list(pui_refs.items()):
+    for tok in re.findall(r"`([^`\n]+)`", text):
+        if tok in pui_code_terms or tok.startswith("references/"):
+            if tok.startswith("references/") and not (ROOT / "skills/product-ui-design" / tok).is_file():
+                pui_bad_refs.append(f"{name}: {tok}")
+            continue
+        if tok.endswith(".md"):
+            if tok not in pui_ref_dir_names:
+                pui_bad_refs.append(f"{name}: {tok}")
+            continue
+        if re.fullmatch(r"[a-z][a-z0-9-]+", tok) and tok not in pui_skill_names:
+            pui_bad_refs.append(f"{name}: {tok}")
+check("product-ui-design backticked skill references all resolve",
+      not pui_bad_refs, pui_bad_refs)
+check("dashboards reference covers archetypes, shell, tables, filters, data states and mobile",
+      all(x in pui_refs.get("dashboards.md", "") for x in
+          ["Operational monitor", "Analytical explorer", "Admin / CRUD",
+           "Reporting", "Command center", "Shell and hierarchy",
+           "Density and sizing", "Tables and lists", "Filters, time and views",
+           "Data truth and states", "Offline", "Charts",
+           "Actions, permissions and audit", "Mobile adaptation", "Checklist",
+           "`sidebar-design`", "`dataviz`", "8 ordered chart colour tokens",
+           "Pick one pattern", "small screens", "larger screens",
+           "after-field validation", "Polaris, Apple HIG or Stripe"]))
+dash_body = pui_refs.get("dashboards.md", "")
+check("dashboards reference does not carry the retracted claims",
+      "advises 5 to 6" not in dash_body
+      and "up to 7 compact, up to 14 wide" not in dash_body
+      and "dynamic validation" not in pui_refs.get("mobile.md", ""))
+check("mobile reference covers navigation, targets, safe areas, forms, PWA and states",
+      all(x in pui_refs.get("mobile.md", "") for x in
+          ["More tab", "44x44pt", "48x48dp", "24x24", "safe-area-inset",
+           "Dynamic Type", "Modal vs push", "Sheets", "Forms on mobile",
+           "Feedback, offline and PWA", "Checklist", "`apple-design`",
+           "`better-accessibility`"]))
+check("product-ui-design references cite sources and dates",
+      all("## Sources (accessed 2026-12-21)" in pui_refs.get(n, "")
+          for n in ("style-selector.md", "dashboards.md", "mobile.md"))
+      and all("https://" in pui_refs.get(n, "") for n in
+              ("style-selector.md", "dashboards.md", "mobile.md")))
+pui_wired = ["design-canon", "frontend-design", "design-taste-frontend",
+             "high-end-visual-design", "minimalist-ui", "impeccable",
+             "ui-ux-pro-max", "create-design-md", "dataviz", "sidebar-design",
+             "apple-design", "redesign-existing-projects"]
+check("product-ui-design wired into design skills, builder, lead and reviewer",
+      all("product-ui-design" in next(s for s in src.skills if s.name == n).body
+          for n in pui_wired)
+      and all("product-ui-design" in by_name[n].body for n in ("builder", "lead", "reviewer")))
+check("docs skills catalogue lists product-ui-design",
+      any(line.startswith("| `product-ui-design` |") for line in
+          (ROOT / "docs/skills.md").read_text(encoding="utf-8").splitlines()))
+with tempfile.TemporaryDirectory() as t:
+    home = Path(t)
+    (home / ".claude").mkdir()
+    r = run_sync(home, "all", fake_opencode(home / "bin", "2.0.27"))
+    oc_p = home / ".config" / "opencode" / "skills" / "product-ui-design"
+    cl_p = home / ".claude" / "skills" / "product-ui-design"
+    p_refs = ["references/style-selector.md", "references/dashboards.md", "references/mobile.md"]
+    check("product-ui-design skill and three references install in opencode and claude",
+          r.returncode == 0 and (oc_p / "SKILL.md").is_file() and (cl_p / "SKILL.md").is_file()
+          and all((oc_p / p).is_file() and (cl_p / p).is_file() for p in p_refs)
+          and all((oc_p / p).read_bytes() == (ROOT / "skills" / "product-ui-design" / p).read_bytes() for p in p_refs)
+          and "`dataviz`" in (oc_p / "references/dashboards.md").read_text(encoding="utf-8")
+          and "`mide-dataviz`" in (cl_p / "references/dashboards.md").read_text(encoding="utf-8")
+          and "`frontend-design`" in (oc_p / "SKILL.md").read_text(encoding="utf-8")
+          and "`mide-frontend-design`" in (cl_p / "SKILL.md").read_text(encoding="utf-8"))
 check("skill-authoring points back to artifact-lifecycle",
       "`artifact-lifecycle`" in sa_body)
 check("artifact-lifecycle checklist names purpose for living artifacts",
