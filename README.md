@@ -1,10 +1,9 @@
 # Mide
 
-Mide (MEE-deh) is a Yoruba name meaning "my joy has arrived." It is a local-first
-workflow and memory layer for AI coding agents: shared context, memory and state
-that sits under OpenCode, Codex, Claude Code, or any future editor. The coding
-tool is the execution surface; Mide is the system of record, so your agents stop
-forgetting everything between sessions.
+Mide (MEE-deh) is a local-first workflow and memory layer for AI coding agents: 
+shared context, memory and state that sits under OpenCode, Codex, Claude Code, or
+any future editor. The coding tool is the execution surface; Mide is the system of 
+record, so your agents stop forgetting everything between sessions.
 
 Formerly EngineeringOS. Records dated before 2026-12-02 use the old name; they
 are kept as the historical record.
