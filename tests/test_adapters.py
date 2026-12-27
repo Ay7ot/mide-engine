@@ -2120,5 +2120,37 @@ check("review command carries the panel fail-closed aggregation",
           "blocks approval",
       ]))
 
+ms_skill = next(s for s in src.skills if s.name == "mercyasuquo-design")
+ms_body = ms_skill.body
+ms_dir = ROOT / "skills" / "mercyasuquo-design"
+ms_ref_names = ["tokens.md", "tokens.css", "components.md", "motion.md", "pages.md"]
+ms_refs = {n: (ms_dir / "references" / n).read_text(encoding="utf-8") for n in ms_ref_names}
+check("mercyasuquo-design carries source, boundaries, accessible fixes and evidence",
+      all(x in ms_body for x in ["mercyasuquo.com", "Observed on 2026-12-27",
+                                 "What not to copy", "Accessibility guardrails", "0079b8"])
+      and all(x in ms_refs["tokens.md"] for x in ["2.56", "4.74", "2026-12-27"])
+      and all(x in ms_refs["components.md"] for x in ["Eyebrow and section head",
+                                                      "Selected work carousel", "Contact CTA card", "Sticky-note wall"]))
+check("mercyasuquo-design description names the trigger and boundaries",
+      all(x in ms_skill.fm.get("description", "") for x in ["Use when", "portfolio", "Not for"])
+      and len(ms_skill.fm.get("description", "")) <= 300)
+check("docs skills catalogue lists mercyasuquo-design",
+      any(line.startswith("| `mercyasuquo-design` |") for line in
+          (ROOT / "docs/skills.md").read_text(encoding="utf-8").splitlines()))
+check("mercyasuquo-design references ship the decisive patterns",
+      all(x in ms_refs["tokens.css"] for x in ["--blue-ink:", "--meta-ink:", "--bg: #f5f5f5", "--bg: #0b0d0e", "--ease: cubic-bezier(.22, 1, .36, 1)"])
+      and all(x in ms_refs["motion.md"] for x in ["prefers-reduced-motion", "Ruler rails", "Intro loader"])
+      and all(x in ms_refs["pages.md"] for x in ["Home section order", "Seasonal skins", "What not to copy"]))
+with tempfile.TemporaryDirectory() as t:
+    home = Path(t)
+    (home / ".claude").mkdir()
+    r = run_sync(home, "all", fake_opencode(home / "bin", "2.0.27"))
+    oc_ms = home / ".config" / "opencode" / "skills" / "mercyasuquo-design"
+    cl_ms = home / ".claude" / "skills" / "mercyasuquo-design"
+    check("mercyasuquo-design installs with its references in opencode and claude",
+          r.returncode == 0 and (oc_ms / "SKILL.md").is_file() and (cl_ms / "SKILL.md").is_file()
+          and all((oc_ms / "references" / n).is_file() and (cl_ms / "references" / n).is_file() for n in ms_ref_names)
+          and all((oc_ms / "references" / n).read_bytes() == (ms_dir / "references" / n).read_bytes() for n in ms_ref_names))
+
 print(f"\ntest_adapters: {passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)
