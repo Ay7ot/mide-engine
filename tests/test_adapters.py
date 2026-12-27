@@ -2141,11 +2141,13 @@ def ms_ratio(fg, bg):
     a, b = ms_lum(fg), ms_lum(bg)
     return (max(a, b) + 0.05) / (min(a, b) + 0.05)
 ms_tokens_md_flat = " ".join(ms_refs["tokens.md"].split()).replace(" ", "")
-ms_key_tokens = ["--bg", "--card", "--ink", "--ink-2", "--blue", "--blue-ink",
-                 "--link", "--meta-ink", "--ease", "--wrap", "--section-top"]
+ms_expected_light = {"--bg": "#f5f5f5", "--card": "#ffffff", "--ink": "#011a26",
+                     "--ink-2": "#465a63", "--blue": "#00abfa", "--blue-ink": "#0079b8",
+                     "--link": "#006aa3", "--meta-ink": "#5f6a70", "--wrap": "1080px",
+                     "--section-top": "360px", "--ease": "cubic-bezier(.22, 1, .36, 1)"}
 check("mercyasuquo-design starter tokens, type and rhythm match the reference tables",
-      all(k in ms_light and ms_light[k].replace(" ", "") in ms_tokens_md_flat
-          for k in ms_key_tokens)
+      all(ms_light.get(k) == v for k, v in ms_expected_light.items())
+      and all(ms_light[k].replace(" ", "") in ms_tokens_md_flat for k in ms_expected_light)
       and ms_dark.get("--bg") == "#0b0d0e" and ms_dark.get("--link") == "#5fb3e8"
       and ".h24 { font: 500 28px/1.15 var(--sf)" in ms_css
       and ".h24 { font-size: 24px" in ms_css
@@ -2171,7 +2173,8 @@ check("mercyasuquo-design guardrails name the sticker, link and blue failures",
 ms_forbidden = ["I turn complex problems into intuitive digital products",
                 "Open to opportunities", "I deliver 100%", "Usually replies within a day",
                 "Tap anywhere to skip", "Drag to explore", "Week 1 to week 6+",
-                "Five steps, one conversation", "Badge is ready", "A Visual Playground"]
+                "Five steps, one conversation", "Badge is ready", "A Visual Playground",
+                "Worked with", "Things I love"]
 ms_all_text = "\n".join([ms_body] + list(ms_refs.values()))
 check("mercyasuquo-design carries source, boundaries and evidence without copying source wording",
       all(x in ms_body for x in ["mercyasuquo.com", "Observed on 2026-12-27",

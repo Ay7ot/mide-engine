@@ -132,7 +132,7 @@ section and keep the choice consistent.
   timer on hover, focus and off-screen. Autoplay is optional; never autoplay
   video with sound. `aria-roledescription="carousel"` plus slide labels.
 
-### Logo wall ("Worked with")
+### Client logo wall
 - Label 16px body ink-2 centred above two rows of 6 logos, centred, tight
   gaps. Logos are monochrome ink or brand colour, max 32px tall, with a name
   tooltip or visible alt. Hover restores brand colour; dark mode inverts dark
@@ -197,9 +197,9 @@ section and keep the choice consistent.
   align right. **Fix the outgoing fill**: source uses #269dfd with white text;
   use `--blue-ink` so the text passes. Highlight key phrases with 700.
 - Variants: Figma-style comment pins on a canvas (40px teardrop pin with a
-  32px coloured initial circle, 16px comment card on click) and a swipe card
-  deck. One variant per page; every variant must be keyboard/tap operable, not
-  drag-only.
+  32px coloured initial circle, 16px comment card on click), a quote-card
+  grid, and a swipe card deck. One variant per page; every variant must be
+  keyboard/tap operable, not drag-only.
 
 ### Tools orbit
 - 24px card, 571px tall at desktop (620px at 1120 and below). Centred heading

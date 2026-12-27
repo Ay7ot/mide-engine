@@ -11,7 +11,7 @@ into a sales funnel.
 | Page | Job | Key modules |
 |---|---|---|
 | Home | Prove design and engineering ability in one scroll | hero with feed, selected work carousel, why-me card, playground, services, process, tools, built list, testimonials, FAQ, contact |
-| About | Show the person behind the work | intro with portrait and facts, off-the-canvas gallery, things I love, sticky-note wall, closing CTA |
+| About | Show the person behind the work | intro with portrait and facts, off-the-canvas gallery, favourites list, sticky-note wall, closing CTA |
 | Case study | Show one project end to end | progress bar, hero, facts, brief, goals, system, sections, next, footer |
 | Résumé | Quick download | PDF opened or downloaded from a labelled button; no dead link |
 | Utility | Sharing and feedback | share sheet, lightbox, toast, copy email |

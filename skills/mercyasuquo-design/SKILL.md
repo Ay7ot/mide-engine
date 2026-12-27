@@ -61,9 +61,10 @@ canvas, white cards, lots of air) while small artifacts carry the personality
    20px inner media wells. No drop shadows or gradients on surfaces; hairline
    rules (rgba(153,153,153,.2)) separate sections, not boxes.
 2. **Two working type voices plus a meta voice.** SF Pro Display (system SF,
-   else Inter) for display and headings at weight 500 with tight tracking;
-   Cabinet Grotesk 500 for body, buttons and answers; Helvetica Neue for tiny
-   meta labels (12 to 14px). Caveat only for handwritten note moments.
+   else Inter) for display and headings at weight 500; headings run tight,
+   display runs untracked. Cabinet Grotesk 500 for body, buttons and answers;
+   Helvetica Neue for tiny meta labels (12 to 14px). Caveat only for handwritten
+   note moments.
 3. **Pill or squircle.** Actions are 50px pills (16px Cabinet 500, 12px 16px
    padding, 4px gap, 14px arrow). Cards are 24px (large 28px), media wells
    20px, timers and counters pill-shaped. Cards and buttons never use small
@@ -141,7 +142,7 @@ The starter `.display` is 40px, 32px under 640, and 28px in the hero under 767;
 - [ ] 50px pills with 14px arrows; glass inset on primary and stickers
 - [ ] Dot eyebrow in ink-2 plus split section head on every section
 - [ ] One signature toy or desk detail, not five
-- [ ] Blue and meta greys adjusted for contrast; colour never the only cue
+- [ ] Blue button fills, link blue, sticker text and meta greys adjusted for contrast; colour never the only cue
 - [ ] Own copy and assets; no name, likeness or project content from the source
 - [ ] Light and dark; 1440, 900, 390; keyboard, focus, reduced motion
 - [ ] At most one loader and one ambient marquee; nothing blocks reading
