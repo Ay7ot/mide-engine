@@ -21,20 +21,23 @@ it its own route rather than crowding the home page.
 
 ## Home section order
 
-| # | Eyebrow | Heading (example) | Module | Right-hand pitch + CTA |
+The table labels are functional descriptions of the source order, not copy to
+reuse. Write your own eyebrows, headings and pitches.
+
+| # | Section role | Heading pattern | Module | Right-hand pitch + CTA |
 |---|---|---|---|---|
-| 1 | (none; seasonal greeting if used) | 3-line display: role, mindset, approach | hero copy, two buttons, "Worked with" logo wall | right column: two opposite-scrolling feed columns of work shots |
-| 2 | Case Studies | Selected Work | carousel with dot timer and arrows | "Let's talk" |
-| 3 | Why me? | card with one statement and a résumé button | phone mockup plus 4 to 6 rotated stickers | (inside the card) |
-| 4 | Other designs | A Visual Playground | filter dock plus mosaic of exploration shots, lightbox | collection sentence, "Start a project" |
-| 5 | My services | What I can help you with | numbered accordion with descriptions and tag clouds | who you help, "Book a call" |
-| 6 | My process | How I work | process card (reading or timeline) | how you keep them in the loop |
-| 7 | My tools | "The tools behind my process of thinking, designing and building." | orbit or grid of tool tiles inside a card | none |
-| 8 | Things I've built | Beyond the canvas | numbered list of shipped plugins, prototypes, sites with year and type | why building matters |
-| 9 | Testimonials | What people say | chat inbox or comment pins | how the quotes were collected |
-| 10 | FAQ | Questions, answered | accordion, first open | short line with a text link for questions |
-| 11 | Your next teammate | Two-sentence invitation with the first phrase dimmed | primary and ghost buttons, copy email and social links, live status line | one physical toy (badge, sketch canvas) |
-| 12 | Footer | Signature or bar | signature drawing, CTA pair, copyright, links | |
+| 1 | Hero (no eyebrow; optional seasonal greeting) | 3-line display: role, mindset, approach | hero copy, two buttons, client logo wall | right column: two opposite-scrolling feed columns of work shots |
+| 2 | Work | 2-word work heading | carousel with dot timer and arrows | short pitch plus a contact CTA |
+| 3 | Why me | one-statement card with a résumé button | phone mockup plus 4 to 6 rotated stickers | (inside the card) |
+| 4 | Explorations | playground heading | filter dock plus mosaic of exploration shots, lightbox | collection sentence, project CTA |
+| 5 | Services | service heading | numbered accordion with descriptions and tag clouds | who you help, booking CTA |
+| 6 | Process | process heading | process card (reading or timeline) | how you keep the client in the loop |
+| 7 | Tools | one-line statement about the toolkit | orbit or grid of tool tiles inside a card | none |
+| 8 | Built | list heading | numbered list of shipped plugins, prototypes, sites with year and type | why building matters |
+| 9 | Testimonials | quotes heading | chat inbox, comment pins or quote cards | how the quotes were collected |
+| 10 | FAQ | questions heading | accordion, first open | short line with a text link for questions |
+| 11 | Contact | two-sentence invitation with the first phrase dimmed | primary and ghost buttons, copy email and social links, live status line | one physical toy (badge, sketch canvas) |
+| 12 | Footer | signature or bar | signature drawing, CTA pair, copyright, links | |
 
 Sections 1 to 4 carry the portfolio proof. Do not ship fewer than work,
 process or services, and contact. Drop tools, built or testimonials first if
@@ -42,7 +45,8 @@ the content is thin; an empty shell reads worse than fewer sections.
 
 Section rhythm: every section after the hero uses the same split head (eyebrow
 and 28px title left, 16px pitch and CTA right), hairline rules only where they
-group rows, and generous air (360px desktop, 240px mobile top padding). The
+group rows, and generous air. Use 360px desktop top padding and 200px at 900px
+and below in the stylesheet (the live site's divider class renders 240px). The
 eyebrow dot rotates through blue, red, lime and magenta; assign one colour per
 section and keep it stable.
 
@@ -53,8 +57,8 @@ section and keep it stable.
    for, where you are based) with small icons.
 2. Primary and ghost buttons (résumé, profile), beside a tall rounded portrait
    with a pill caption.
-3. "Off the canvas": eyebrow and heading, a 4-photo gallery with captions,
-   two paragraphs of personality, and a "Things I love" list of 6 icon and
+3. Outside the work: eyebrow and heading, a 4-photo gallery with captions,
+   two paragraphs of personality, and a favourites list of 6 icon and
    label pairs. Keep captions specific and funny; no stock-photo energy.
 4. "The wall": a sticky-note guestbook (optional, needs a backend and
    moderation). If you cannot moderate it, replace it with a static note
@@ -74,30 +78,30 @@ section and keep it stable.
    working method, point chips of what changed.
 8. Outcome and next case. Be honest about results; no invented metrics.
 
-## Voice
+The examples below are original, illustrative wording in the same voice. Do
+not reuse sentences, headings, stickers or microcopy from the reference site.
 
 - First person, plain, specific, quietly confident. Short sentences. Address
   the visitor as "you".
-- Say what you do and what the visitor gets. "I turn complex problems into
-  intuitive digital products, then take ideas beyond the design canvas into
-  experiences that actually work."
-- Eyebrows are short nouns or questions: Case Studies, Why me?, Other designs,
-  My services, My process, My tools, Things I've built, Testimonials, FAQ,
-  Your next teammate.
-- Headings are 2 to 5 concrete words in title case: Selected Work, A Visual
-  Playground, What I can help you with, How I work, Beyond the canvas, What
-  people say, Questions, answered.
+- Lead with what you do and what the visitor gets. Illustrative: "I design and
+  build digital products for small teams, from the first sketch to the shipped
+  interface."
+- Eyebrows are short nouns or questions. Illustrative: Work, Why me,
+  Explorations, Services, Process, Tools, Built, Testimonials, FAQ, Contact.
+- Headings are 2 to 5 concrete words in title case. Illustrative: Selected
+  work, Visual playground, What I do, How we work, Things I ship, Client
+  notes, Common questions.
 - One idea per section. The right-hand pitch is one or two sentences that
   answer "why this section matters to me", not a feature list.
-- Buttons are verbs: See my work, Book a call, Start a project, Let's talk,
-  View my résumé, Email me, Copy email. The arrow direction carries meaning:
-  down for a jump on the page, -45deg for an external link.
-- Stickers are first-person, sentence case, 4 to 6 words: "Open to
-  opportunities", "I deliver 100%", "Let's work!". At most one per claim.
-- Microcopy is human and low-pressure: "Usually replies within a day",
-  "Tap anywhere to skip", "Drag to explore", "Can't find what you're looking
-  for? Send me a message". Never use "Oops!", "Something went wrong", or a
-  fake urgency line.
+- Buttons are verbs. Illustrative: See work, Book a call, Start a project,
+  Say hello, Download CV, Email me, Copy email. The arrow direction carries
+  meaning: down for a jump on the page, -45deg for an external link.
+- Stickers are first-person, sentence case, 4 to 6 words. Illustrative: "Open
+  for new work", "Built and tested", "Let's make it". At most one per claim.
+- Microcopy is human and low-pressure. Illustrative: "Replies within one
+  business day", "Click to skip", "Drag the board", "Still have a question?
+  Send a note." Never use "Oops!", "Something went wrong", or a fake urgency
+  line.
 - Proof beats adjectives. Show logos (with permission), a process, shipped
   things, comments with name, role and company, and a FAQ that answers scope,
   time, remote work, building and hiring. No "passionate about crafting
@@ -106,14 +110,15 @@ section and keep it stable.
   known, leave it out.
 - Use "·" between short meta items and a colon to introduce a list. Avoid
   exclamation marks except inside a sticker, and at most one emoji on the
-  whole page (the source's wave).
+  whole page.
 
 ## Section variants
 
 The source ships alternative layouts per section and lets the owner pick one:
 process as reading, timeline, tabs or accordion; testimonials as chat inbox,
-comment pins or swipe deck; tools as orbit, flow or grid; services as
-accordion or list. Choose one variant per section and keep it consistent.
+comment pins, quote-card grid or swipe deck; tools as orbit, floating field,
+flow or grid; services as accordion or list; contact as the two-column card or
+a centred simple CTA. Choose one variant per section and keep it consistent.
 Do not expose a variant picker to visitors and do not mix two variants of the
 same section on one page.
 

@@ -39,18 +39,27 @@ language without re-deriving it from a live page.
 2. Keep the skill as a style layer: project tokens, `design-canon` and the
    companion mechanics win on conflict. The site's observed failures are
    corrected in the skill: white on #00abfa (2.56:1) becomes #0079b8
-   (4.74:1); #9fa2b1 and #92a0a6 stay decorative, with ink-2 or #5f6a70 for
-   labels; the 55% eyebrow becomes ink-2 text with the colour in the dot.
+   (4.74:1) for button fills and the focus ring; blue link text gets `--link`
+   (#006aa3 light, #5fb3e8 dark, both above 4.5:1 on their surfaces); light
+   sticker fills get ink text (#011a26 on #faaf00, #0eb6a2, #19a53c where
+   white is 1.88 to 3.24:1); #9fa2b1 and #92a0a6 stay decorative, with ink-2
+   or #5f6a70 for labels; the 55% eyebrow becomes ink-2 text with the colour
+   in the dot.
 3. State boundaries explicitly: no reuse of the person's name, biography,
    likeness, logos, photos, project shots, testimonials or contact details;
    fonts are limited to freely usable families (Cabinet Grotesk, Inter,
    Caveat) and system fonts; seasonal overlays and the intro loader are
    optional and removable.
-4. List the skill in `docs/skills.md`, record this ADR and add a test in
-   `tests/test_adapters.py` covering the files, description, catalogue row
-   and installation in OpenCode and Claude.
+4. List the skill in `docs/skills.md`, record this ADR and add tests in
+   `tests/test_adapters.py`: description constraints, catalogue row, token
+   and type consistency between `tokens.css` and `tokens.md`, computed
+   contrast for every interactive and sticker pair, absence of copied source
+   phrasing, and installation of the skill with its references in OpenCode
+   and Claude.
 5. No runtime, dependency, product code or agent-wiring change; the trigger
-   is the skill description.
+   is the skill description. Independent review on the branch caught the
+   missing sticker and link contrast, an over-broad description and stale
+   component numbers; all findings were fixed before merge.
 
 ## System design component check
 

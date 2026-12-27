@@ -1,6 +1,6 @@
 ---
 name: mercyasuquo-design
-description: Design language of mercyasuquo.com: grey canvas, white squircle cards, electric blue pills, glossy dot eyebrows, ruler rails, stickers and Figma-desk details. Use when building a portfolio or personal site in this style, or borrowing its parts. Not for dashboards or copying its content.
+description: The mercyasuquo.com visual style: grey canvas, white squircle cards, electric blue pills, glossy dot eyebrows, ruler rails, stickers, Figma-desk details. Use when building a portfolio or personal site in this style. Not for dashboards, product UI, or documenting or extracting design systems.
 metadata:
   audience: builder, architect, reviewer
   source: https://mercyasuquo.com
@@ -66,7 +66,8 @@ canvas, white cards, lots of air) while small artifacts carry the personality
    meta labels (12 to 14px). Caveat only for handwritten note moments.
 3. **Pill or squircle.** Actions are 50px pills (16px Cabinet 500, 12px 16px
    padding, 4px gap, 14px arrow). Cards are 24px (large 28px), media wells
-   20px, timers and counters pill-shaped. Nothing has a 4 to 8px radius.
+   20px, timers and counters pill-shaped. Cards and buttons never use small
+   4 to 8px radii; only tiny inner tiles and tags do.
 4. **Dot eyebrow and split section head.** A 14px uppercase tracked label in
    ink-2, preceded by a 14px glossy colour bead; opposite it a 371px pitch and
    the section CTA. The same pair repeats on every section.
@@ -85,22 +86,35 @@ canvas, white cards, lots of air) while small artifacts carry the personality
 | `references/pages.md` | page map, section order, case-study outline, voice rules, seasonal skins, anti-patterns |
 
 Core values: wrap 1080px (nav and hero 1072px), hero grid 495/493, nav 104px
-shrinking to 72px on scroll, section top padding 360px (240px under 900px),
-breakpoints 1240, 1120, 900, 640. Full dark theme by flipping one token block
-on `data-theme`. Standard easing `cubic-bezier(.22,1,.36,1)`, pop easing
+shrinking to 72px on scroll, section top padding 360px (200px under 900px; the
+live site's divider class renders 240px), breakpoints 1240, 1120, 900, 767,
+640. Full dark theme by flipping one token block on `:root[data-theme="dark"]`.
+Standard easing `cubic-bezier(.22,1,.36,1)`, pop easing
 `cubic-bezier(.34,1.56,.64,1)`.
+
+The starter `.display` is 40px, 32px under 640, and 28px in the hero under 767;
+`.h24` is 28px, 24px under 640. The reference tables carry the same values.
 
 ## Accessibility guardrails (correct the source)
 - **Blue button text fails.** White on #00abfa is 2.56:1. Use #0079b8 (4.74:1
-  with white, `--blue-ink`) for button and link fills, hover #006aa3. Keep
-  #00abfa for decorative dots, progress and highlights only. Focus ring: 2px
-  #0079b8 with 4px offset.
+  with white, `--blue-ink`) for button fills; hover #006aa3. Keep #00abfa for
+  decorative dots, progress and highlights only. Focus ring: 2px #0079b8 with
+  4px offset.
+- **Blue link text needs its own token.** #0079b8 as text on the light canvas
+  is 4.35:1 and on the dark canvas 4.11:1. Use `--link`: #006aa3 on light
+  (5.36:1 on the canvas) and #5fb3e8 on dark (8.44:1). Prose links stay ink
+  underlined until press.
+- **Light sticker fills fail with white text.** White on #faaf00 is 1.88:1, on
+  #0eb6a2 is 2.55:1 and on #19a53c is 3.24:1. Use ink #011a26 on those three
+  (9.51:1, 6.99:1, 5.51:1); white is fine on #d51c1c (5.23:1), #0c64df (5.38:1)
+  and #d10ba3 (4.90:1). Per-fill tokens are in `tokens.css`.
 - **Meta greys fail.** #9fa2b1 on #f5f5f5 is 2.33:1 and #92a0a6 is 2.47:1.
   Use ink-2 (#465a63, 6.64:1) or #5f6a70 (5.09:1) for any label, date, role or
   eyebrow text; keep the pale greys for decoration. The 55% alpha eyebrow
   becomes ink-2 text with the colour only in the dot.
 - **Colour never alone.** Dot, sticker and note colours are decoration; a
-  label, text or icon carries the state. Sticker text stays sentence case.
+  label, text or icon carries the state. Sticker text stays sentence case and
+  follows the per-fill contrast mapping above.
 - Keep 44px hit areas (the 32 to 38px circles and the burger need padding),
   `aria-expanded` on accordions, labelled icon buttons, `aria-live` for toasts
   and counters, and a skip for the intro loader.

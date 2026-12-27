@@ -15,14 +15,15 @@ section and keep the choice consistent.
   -0.64px, colour `--ink-2` (source uses #80838b, which is 3.48:1). Gap 24px.
   The current link is ink; a 4px blue dot sits 6px below it and scales in.
 - Right cluster: 32px circular theme toggle, primary "Let's talk" pill. Gap
-  8 to 12px.
+  32px on desktop, 10px at the 900px collapse.
 - Once stuck (`scrollY > 40`): inner height 72px and a backdrop
   `color-mix(in srgb, var(--bg) 70%, transparent)`, `backdrop-filter: blur(14px)
   saturate(1.2)`, 1px bottom hairline. Transition 0.5s standard ease.
 - At 900px and below: hide links and the nav CTA, show a 44px round burger
-  (two 1.5px lines, becomes an X and rotates 90deg). The sheet drops below the
-  nav: 22px links, 14px 16px padding, 18px hover radius, 8px gap, staged
-  fade-and-rise from 0.08s to 0.26s. `aria-expanded` on the burger.
+  (two 1.5px lines; the lines rotate plus and minus 45deg into an X while the
+  button itself rotates 90deg). The sheet drops below the nav: 22px links,
+  14px 16px padding, 18px hover radius, 8px gap, staged fade-and-rise from 0.08s
+  to 0.26s. `aria-expanded` on the burger.
 
 ### Theme toggle
 - 32px circle, sun and moon icons crossfade with a 0.7s spring rotate and
@@ -71,15 +72,19 @@ section and keep the choice consistent.
   `--img` background, `--ink-2` text.
 - Tag (services, case points): 14px Cabinet 500, padding 8px 16px, pill,
   card background and `--line` ring, or blue 9% tint for feature points.
-- Sticker: 38px pill, 14px Helvetica 500, white text, solid signal colour,
-  glass inset, rotate -7 to +13deg, `translate(-50%, -50%)` in an absolute
-  layer over the card. 4 to 6 words, sentence case, first person. Drift
-  gently; never let a sticker cover copy or a control. On touch or reduced
-  motion, keep them static and still readable.
+- Sticker: 38px pill, 14px Helvetica 500, solid signal colour, glass inset,
+  rotate -7 to +13deg, `translate(-50%, -50%)` in an absolute layer over the
+  card. Text colour comes from the per-fill mapping in `tokens.md`: ink on
+  #19a53c, #faaf00 and #0eb6a2, white on #d51c1c, #0c64df and #d10ba3. White
+  fails on the three light fills. 4 to 6 words, sentence case, first person.
+  Drift gently; never let a sticker cover copy or a control. On touch or
+  reduced motion, keep them static and still readable.
 
 ### Text helpers
-- Links in prose: `text-decoration: underline; text-underline-offset: 3px;
-  text-decoration-thickness: 1px`, turning blue on press.
+- Links in prose: ink text with `text-decoration: underline;
+  text-underline-offset: 3px; text-decoration-thickness: 1px`; on press or when
+  a blue link is needed, use `--link` (#006aa3 light, #5fb3e8 dark), not
+  `--blue-ink` (which is 4.35:1 on the light canvas).
 - Inline code or file names never appear in this language; keep copy plain.
 - Body emphasis: `<b>` 700 ink inside a 500 ink-2 paragraph.
 
@@ -97,10 +102,10 @@ section and keep the choice consistent.
 - 229px wide, auto height; card radius 24.6px, padding 14px 9.7px, gap 8.8px.
 - Top strip: 10.5px Helvetica, app icon 15.8px, name plus category.
 - Image well: 228px tall, radius 17.6px, `object-fit: cover`, slow 0.8s scale.
-- Bottom strip: heart, comment, bookmark micro-icons at 14 to 16px.
-- Two columns, 10.5px gap, 12px apart, scrolling opposite ways over 46s and
-  52s linear with a mask fading the top and bottom 10%. Pause on hover/focus
-  and disable under reduced motion.
+- Bottom strip: heart, comment, bookmark micro-icons at 12.3px.
+- Two columns 12px apart, cards inside each column 10.5px apart, scrolling
+  opposite ways over 46s and 52s linear with a mask fading the top and bottom
+  10%. Pause on hover/focus and disable under reduced motion.
 
 ### Playground card
 - Mosaic of 2 to 3 per row with 12px gaps, 532px tall on the default 3-up, or
@@ -117,8 +122,9 @@ section and keep the choice consistent.
 ## Content modules
 
 ### Selected work carousel
-- Centre slide 816px wide by 596px tall with neighbouring slides peeking;
-  rounded 24px, poster image or muted looping video with controls off.
+- Centre slide 816px wide by 596px tall at 1440 (the stylesheet fallback is
+  547px; the script sets the slide height inline) with neighbouring slides
+  peeking; rounded 24px, poster image or muted looping video with controls off.
 - Controls below: dot rail on the left (140px by 45px, card pill, 8.8px dots,
   the active dot stretches to 59px and fills blue over 6s), pair of 38 to 44px
   circle arrow buttons on the right (ghost fill, line ring, ink icons).
@@ -140,17 +146,20 @@ section and keep the choice consistent.
   18px icon, padding 6px 13px 6px 9px) followed by its sentence. Scroll
   highlights words from 18% ink to full ink using a clip-path reveal, and the
   current pill brightens from 45% to 100% opacity. Footer bar: 13px meta, 20px
-  top border, "Week 1 to week 6+" left and "Five steps, one conversation".
+  top border, a timeline range on the left and a short summary on the right
+  (write your own, for example "Week 1 to week 8" and "Four steps, one thread").
 - Alternative variants are a 5-column timeline with a dotted measure line and
   scroll-filled blue progress, a tabbed view, and an accordion. Keep one.
 - On mobile, 24px text and no sticky behaviour; no scroll-pinned paragraphs
   that trap the page.
 
 ### Services accordion
-- Rows separated by 1px `--line`. Button grid `1fr 32px`, padding 30px 0;
-  header grid 92px plus 1fr: 14px Helvetica number in ink-2 and 20px sf title.
-  Hover shifts the title 6px; toggle is a 32px circle with a hairline ring and
-  a plus that becomes a minus (180deg rotate, 0.45s).
+- Rows separated by 1px `--line`. The services section overrides the generic
+  accordion: button grid `1fr 32px`, padding 30px 0; header grid 92px plus 1fr:
+  14px Helvetica number in ink-2 and 20px sf title. Hover shifts the title 6px;
+  toggle is a 32px circle with a hairline ring and a plus that becomes a minus
+  (180deg rotate, 0.45s). The bare `.acc` blocks use 34px toggles and 251px
+  label columns; use the services values here.
 - Expansion uses `grid-template-rows: 0fr` to `1fr` over 0.55s; body grid
   92px, 420px, 1fr, 32px: description (15px Cabinet ink-2), tag cloud (gap
   8px, staggered fade), empty fourth column. First row starts open.
@@ -193,15 +202,17 @@ section and keep the choice consistent.
   drag-only.
 
 ### Tools orbit
-- 24px card, min-height around 620px. Centred heading 497px wide: eyebrow plus
-  a 21px centred statement. Dashed ellipse rings (`stroke #011a2642`, 1.2px,
-  dash 3 6, dark #ffffff33) with 52 to 57px tool tiles (radius 12px, white
-  fill, 1px white border, soft shadow `0 12px 43px #ababab6b`) orbiting in
-  groups. Hover lifts a tile 4px and scales 1.06.
+- 24px card, 571px tall at desktop (620px at 1120 and below). Centred heading
+  497px wide: eyebrow plus a centred 32px statement (21px under 640). Dashed
+  ellipse rings (`stroke #011a2642`, 1.2px, dash 3 6, dark #ffffff33) with
+  56px tool tiles at desktop (42px under 640), radius 12px, white fill, 1px
+  white border, soft shadow `0 12px 43px #ababab6b`, orbiting in groups. Orbit
+  hover scales a tile 1.12.
 - Tiles are decorative if the tools are already named in text; otherwise give
   each an accessible label. Stop the orbit on hover and under reduced motion.
-- Alternatives in the source: a flow row or a tile grid. Do not animate more
-  than two rings.
+- Alternatives in the source: a floating tile field (hover lifts 4px and
+  scales 1.06, with name labels), a flow row or a tile grid. Do not animate
+  more than two rings.
 
 ### Contact CTA card
 - 24px card, grid `1fr 1.05fr`, gap 48px, padding 56px 56px 56px 64px;
@@ -209,8 +220,9 @@ section and keep the choice consistent.
 - Left: eyebrow, headline `clamp(32px, 3.6vw, 48px)/1.08` with the first phrase
   dimmed at `color-mix(in srgb, var(--ink) 45%, transparent)`, 16px body max
   440px, primary and ghost buttons, an inline row with "Copy email" and a
-  social link, then a 13px Helvetica line with a green live dot: "Usually
-  replies within a day". Keep the fine print true for the real site.
+  social link, then a 13px Helvetica line with a green live dot. Write your own
+  fine print (for example "Replies within one business day") and keep it true
+  for the real site.
 - Right: the toy (see `motion.md`): a hanging ID badge dragged by a strap, or a
   sketch-to-interface canvas. One only. The toy must never obscure the CTA;
   hide it under 900px and provide a static poster when motion is reduced.
@@ -229,9 +241,10 @@ section and keep the choice consistent.
   scroll or focus.
 
 ### Share sheet, lightbox, toast
-- Share sheet: modal card 16px radius, preview thumbnail plus title and tags,
-  five options with 36px brand-tinted icon circles, copy link row with URL and
-  primary button. Close button is a plus rotated 45deg. Focus trap and Esc.
+- Share sheet: modal card 28px radius, preview thumbnail plus title and tags,
+  five options with 52px brand-tinted icon circles (46px under 640), copy link
+  row with URL and primary button. Close button is a plus rotated 45deg. Focus
+  trap and Esc.
 - Lightbox: fixed backdrop, centred figure, 44px close circle, caption below.
 - Toast: pill or 16px card, bottom centre, `role="status"`; auto-dismiss after
   3 to 5s; never for errors that need action.
@@ -241,14 +254,14 @@ section and keep the choice consistent.
   inside, soft shadow) twisting as they appear; big tabular counter 64 to
   120px, 600, -0.05em, `1%` with the sign smaller at 50% opacity; then the
   name reveal: a 22 to 34px two-line statement and a 13px role line; then
-  dive out. "Tap anywhere to skip" at 14px bottom centre after 1.2s.
+  dive out. A 14px skip hint sits at the bottom centre after 1.2s.
 - Only once per session, capped at about 2.5s, skipped on any input, disabled
   for reduced motion, and never on inner pages. The page must be readable with
   JavaScript off.
 
 ### About facts list
 - Definition list with 1px top and bottom rules; each row has a 14px Helvetica
-  label with a small 20px icon at the left (meta ink) and a 16px Cabinet value.
+  label with an 18px icon at the left (meta ink) and a 16px Cabinet value.
   Rows stack cleanly on mobile; values are 1 to 2 lines.
 - Photo: tall rounded 24px portrait with the caption in a translucent pill
   over the bottom-left, 13px Helvetica, dark-mode tint included.
@@ -256,6 +269,7 @@ section and keep the choice consistent.
 ### Case-study blocks
 - Reading progress: fixed 3px bar at the top, `--blue` fill, scaled by scroll;
   hidden when reduced motion is on but the page position still works.
+- Case page: main padding-top 120px at 1440 (stylesheet base 140px).
 - Hero: max-width 880px; breadcrumb 13px meta; kicker 14px Helvetica uppercase
   with a blue bold number; title clamp(44px, 7vw, 88px)/1; lead
   clamp(17px, 1.6vw, 20px)/1.55 Cabinet ink-2, max 680px; cover shot margin-top
@@ -280,8 +294,9 @@ section and keep the choice consistent.
 |---|---|
 | <=1240 | hide the fixed ruler rails |
 | <=1120 | hero columns 592/440; right blocks narrow; still 2-up |
-| <=900 | nav collapses to burger and sheet; single column; heads stack; section padding 360 to 240; playground 2-up then 1-up; facts stack; badge toy hidden |
-| <=640 | display 28px, h32 24px, h24 24px; buttons stay 44px tall; playground 1-up 440px tall; steps vertical |
+| <=900 | nav collapses to burger and sheet; single column; heads stack; section padding 360 to 200 (the live divider class renders 240); playground 2-up then 1-up; facts stack; badge toy hidden |
+| <=767 | hero display 28px / 1.18 / -0.4px; mobile feed |
+| <=640 | display 32px, h32 24px, h24 24px; buttons stay 44px tall; playground 1-up 440px tall; steps vertical |
 
 Interactive states to cover everywhere: hover (only where pointer is fine),
 `:focus-visible` (2px #0079b8, 4px offset), `:active` (scale .96 for buttons,
@@ -292,7 +307,10 @@ error (plain sentence with a retry, never colour alone), and reduced motion.
 ## Pitfalls
 - Do not stack the toys: one of badge, loader, wall, signature, orbit.
 - Do not make cards float with heavy shadows in light mode; the surface is flat.
-- Do not use 4 to 8px radii, pure black text (#000000 only on source display;
-  use ink), or a third font family.
-- Do not use white body text on #00abfa, #0096dd or #269dfd; use `--blue-ink`.
+- Do not use small 4 to 8px radii for cards or buttons (pills are 50px, cards
+  24 to 28px, media wells 20px), pure black text (#000000 only on source
+  display; use ink), or a third font family.
+- Do not use white text on #00abfa, #0096dd, #269dfd or the light sticker fills
+  (#faaf00, #0eb6a2, #19a53c); use `--blue-ink` for button fills and ink
+  #011a26 for text on the light stickers.
 - Do not copy the source's icons, photos, videos, logos or client names.

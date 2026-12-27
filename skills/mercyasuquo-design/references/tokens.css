@@ -1,7 +1,7 @@
 /* Mercyasuquo design language: starter tokens and primitives.
-   Observed on mercyasuquo.com, 2026-12-27. The source blues and greys are
-   adjusted below so text passes WCAG AA; --blue and --muted stay decorative.
-   Load fonts from Fontshare and Google Fonts (or self-host them):
+   Observed on mercyasuquo.com, 2026-12-27. The source blues, greys and sticker
+   text are adjusted below so text passes WCAG AA; --blue and --muted stay
+   decorative. Load fonts from Fontshare and Google Fonts (or self-host them):
    Cabinet Grotesk 500/700, Inter 400/500/600, Caveat 500/600/700 (optional). */
 
 :root {
@@ -25,20 +25,21 @@
   --meta-ink: #5f6a70;   /* accessible small meta, 5.09:1 on --bg */
 
   /* Signal */
-  --blue: #00abfa;       /* dots, progress, highlights */
-  --blue-d: #0096dd;
-  --blue-ink: #0079b8;   /* interactive fill and links, 4.74:1 with white */
+  --blue: #00abfa;       /* dots, progress, highlights, decoration only */
+  --blue-d: #0096dd;     /* source hover fill; fails with white, use --blue-ink-hover */
+  --blue-ink: #0079b8;   /* primary fill and focus ring, 4.74:1 with white */
   --blue-ink-hover: #006aa3;
+  --link: #006aa3;       /* prose links on light surfaces, 5.36:1 on --bg */
   --dot-blue: #00abfa;
   --dot-red: #fa0000;
   --dot-lime: #98db13;
   --dot-magenta: #fa00dd;
-  --sticker-1: #d51c1c;
-  --sticker-2: #19a53c;
-  --sticker-3: #0c64df;
-  --sticker-4: #faaf00;
-  --sticker-5: #0eb6a2;
-  --sticker-6: #d10ba3;
+  --sticker-1: #d51c1c;  --sticker-1-text: #ffffff;  /* 5.23:1 */
+  --sticker-2: #19a53c;  --sticker-2-text: #011a26;  /* 5.51:1, white fails */
+  --sticker-3: #0c64df;  --sticker-3-text: #ffffff;  /* 5.38:1 */
+  --sticker-4: #faaf00;  --sticker-4-text: #011a26;  /* 9.51:1, white fails */
+  --sticker-5: #0eb6a2;  --sticker-5-text: #011a26;  /* 6.99:1, white fails */
+  --sticker-6: #d10ba3;  --sticker-6-text: #ffffff;  /* 4.90:1 */
   --note-1: #ffe57a;
   --note-2: #ffb7d5;
   --note-3: #a9dcff;
@@ -87,6 +88,7 @@
   --muted: #6c797f;
   --nav: #8f979c;
   --meta-ink: #9fa2b1;
+  --link: #5fb3e8;       /* prose links on dark surfaces, 8.44:1 on --bg */
   --note-1: #dcc45e;
   --note-2: #d895b2;
   --note-3: #84b6da;
@@ -115,9 +117,10 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .wrap { width: min(var(--wrap), 100% - var(--gutter)); margin-inline: auto; }
 
 /* Type */
-.display { font: 500 40px/1.15 var(--sf); letter-spacing: -.02em; color: var(--ink); }
+.display { font: 500 40px/1.15 var(--sf); color: var(--ink); }
 .h32 { font: 500 32px/1.24 var(--sf); letter-spacing: -.02em; }
-.h24 { font: 500 24px/1.15 var(--sf); letter-spacing: -.02em; }
+.h24 { font: 500 28px/1.15 var(--sf); letter-spacing: -.02em; }
+.hero .display { font-size: 40px; }
 .body { font: 500 16px/1.5 var(--cab); letter-spacing: -.02em; color: var(--ink-2); }
 .meta { font: 400 13px/1.3 var(--hel); letter-spacing: -.01em; color: var(--meta-ink); }
 
@@ -159,13 +162,18 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .sec-head .head-r { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; width: 371px; }
 
 @media (max-width: 900px) {
-  :root { --section-top: 240px; }
+  /* Source base is 200px; the live site adds .has-divider, which renders 240px. */
+  :root { --section-top: 200px; }
   .sec-head, .sec-head.center-y { flex-direction: column; align-items: flex-start; gap: 20px; }
   .sec-head .eyebrow-block, .sec-head .head-r { width: 100%; }
 }
+@media (max-width: 767px) {
+  .hero .display { font-size: 28px; line-height: 1.18; letter-spacing: -.4px; }
+}
 @media (max-width: 640px) {
-  .display { font-size: 28px; line-height: 1.18; letter-spacing: -.014em; }
+  .display { font-size: 32px; }
   .h32 { font-size: 24px; }
+  .h24 { font-size: 24px; letter-spacing: -.48px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

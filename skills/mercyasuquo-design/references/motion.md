@@ -127,7 +127,8 @@ the top card off-screen over 0.26s and brings the next one forward.
 Only on the home page, once per session. Sequence: tiles spiral in over about
 1.2s, the counter climbs to 100 with tabular numerals, the name statement swaps
 in (0.6s fade, 1s rise), then the whole layer fades 0.5s and the content is
-revealed. Any click or key skips; "Tap anywhere to skip" appears after 1.2s.
+revealed. Any click or key skips; a short skip hint appears at the bottom
+centre after 1.2s.
 Never wait on network requests, never exceed about 2.5s, never block reading
 after it, and remove it entirely under reduced motion or on repeat visits.
 
