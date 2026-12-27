@@ -44,6 +44,7 @@ is the skill's frontmatter description and its `When to use` section.
 | `product-ui-design` | designing or reviewing a dashboard, admin console, mobile app or multi-step product flow, or choosing a visual style from a taxonomy |
 | `frontend-design` | building web components, pages or posters that need real design quality rather than a default look |
 | `design-taste-frontend` | building or redesigning a landing page, portfolio or marketing section |
+| `studio-desk-design` | building or restyling a portfolio or personal site in the mercyasuquo.com visual style (grey canvas, white squircle cards, electric blue pills, dot eyebrows, ruler rails, stickers); not for dashboards, product UI or documenting a design system |
 | `minimalist-ui` | the brief asks for a minimal, document-style or workspace-style UI |
 | `high-end-visual-design` | a page must feel premium or Awwwards-tier, or when a design looks cheap and generic |
 | `redesign-existing-projects` | asked to redesign, modernise or polish a project that already exists |
