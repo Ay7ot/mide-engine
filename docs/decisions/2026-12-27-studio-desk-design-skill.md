@@ -1,4 +1,4 @@
-# Mercyasuquo design language skill
+# Studio desk design language skill
 
 - Status: Accepted
 - Date: 2026-12-27
@@ -21,7 +21,7 @@ language without re-deriving it from a live page.
 
 ## Decision
 
-1. Add `mercyasuquo-design` at `skills/mercyasuquo-design/`:
+1. Add `studio-desk-design` at `skills/studio-desk-design/`:
    - `SKILL.md`: trigger, precedence, the read, five recognisable moves,
      accessibility corrections and build order.
    - `references/tokens.css`: starter light and dark tokens and primitives

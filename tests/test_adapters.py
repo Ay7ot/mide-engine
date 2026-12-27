@@ -2120,9 +2120,9 @@ check("review command carries the panel fail-closed aggregation",
           "blocks approval",
       ]))
 
-ms_skill = next(s for s in src.skills if s.name == "mercyasuquo-design")
+ms_skill = next(s for s in src.skills if s.name == "studio-desk-design")
 ms_body = ms_skill.body
-ms_dir = ROOT / "skills" / "mercyasuquo-design"
+ms_dir = ROOT / "skills" / "studio-desk-design"
 ms_ref_names = ["tokens.md", "tokens.css", "components.md", "motion.md", "pages.md"]
 ms_refs = {n: (ms_dir / "references" / n).read_text(encoding="utf-8") for n in ms_ref_names}
 ms_css = ms_refs["tokens.css"]
@@ -2145,7 +2145,7 @@ ms_expected_light = {"--bg": "#f5f5f5", "--card": "#ffffff", "--ink": "#011a26",
                      "--ink-2": "#465a63", "--blue": "#00abfa", "--blue-ink": "#0079b8",
                      "--link": "#006aa3", "--meta-ink": "#5f6a70", "--wrap": "1080px",
                      "--section-top": "360px", "--ease": "cubic-bezier(.22, 1, .36, 1)"}
-check("mercyasuquo-design starter tokens, type and rhythm match the reference tables",
+check("studio-desk-design starter tokens, type and rhythm match the reference tables",
       all(ms_light.get(k) == v for k, v in ms_expected_light.items())
       and all(ms_light[k].replace(" ", "") in ms_tokens_md_flat for k in ms_expected_light)
       and ms_dark.get("--bg") == "#0b0d0e" and ms_dark.get("--link") == "#5fb3e8"
@@ -2157,7 +2157,7 @@ check("mercyasuquo-design starter tokens, type and rhythm match the reference ta
       and "120px at 1440" in ms_refs["tokens.md"])
 ms_sticker_ratios = {i: ms_ratio(ms_light["--sticker-%d-text" % i], ms_light["--sticker-%d" % i])
                      for i in range(1, 7)}
-check("mercyasuquo-design contrast: blue, links, labels and sticker text pass AA",
+check("studio-desk-design contrast: blue, links, labels and sticker text pass AA",
       ms_ratio("#ffffff", ms_light["--blue"]) < 4.5
       and ms_ratio("#ffffff", ms_light["--blue-ink"]) >= 4.5
       and ms_ratio(ms_light["--link"], ms_light["--bg"]) >= 4.5
@@ -2168,7 +2168,7 @@ check("mercyasuquo-design contrast: blue, links, labels and sticker text pass AA
       and ms_ratio(ms_light["--meta-ink"], ms_light["--bg"]) >= 4.5
       and all(v >= 4.5 for v in ms_sticker_ratios.values())
       and all(x in ms_refs["tokens.md"] for x in ["Stickers:", "white fails", "5.51", "9.51", "6.99"]))
-check("mercyasuquo-design guardrails name the sticker, link and blue failures",
+check("studio-desk-design guardrails name the sticker, link and blue failures",
       all(x in ms_body for x in ["--link", "#faaf00", "#0eb6a2", "#19a53c", "4.35:1", "6.99:1"]))
 ms_forbidden = ["I turn complex problems into intuitive digital products",
                 "Open to opportunities", "I deliver 100%", "Usually replies within a day",
@@ -2176,7 +2176,7 @@ ms_forbidden = ["I turn complex problems into intuitive digital products",
                 "Five steps, one conversation", "Badge is ready", "A Visual Playground",
                 "Worked with", "Things I love"]
 ms_all_text = "\n".join([ms_body] + list(ms_refs.values()))
-check("mercyasuquo-design carries source, boundaries and evidence without copying source wording",
+check("studio-desk-design carries source, boundaries and evidence without copying source wording",
       all(x in ms_body for x in ["mercyasuquo.com", "Observed on 2026-12-27",
                                  "What not to copy", "Accessibility guardrails"])
       and all(x in ms_refs["tokens.md"] for x in ["2.56", "4.74", "2026-12-27"])
@@ -2184,23 +2184,23 @@ check("mercyasuquo-design carries source, boundaries and evidence without copyin
                                                       "Selected work carousel", "Contact CTA card", "Sticky-note wall"])
       and all(x in ms_refs["pages.md"] for x in ["Home section order", "Seasonal skins", "What not to copy"])
       and not any(x in ms_all_text for x in ms_forbidden))
-check("mercyasuquo-design description names the trigger, style and boundaries",
+check("studio-desk-design description names the trigger, style and boundaries",
       all(x in ms_skill.fm.get("description", "") for x in
           ["Use when", "portfolio", "Not for", "visual style", "design systems"])
       and len(ms_skill.fm.get("description", "")) <= 300)
-check("docs skills catalogue lists mercyasuquo-design",
-      any(line.startswith("| `mercyasuquo-design` |") for line in
+check("docs skills catalogue lists studio-desk-design",
+      any(line.startswith("| `studio-desk-design` |") for line in
           (ROOT / "docs/skills.md").read_text(encoding="utf-8").splitlines()))
-check("mercyasuquo-design references ship the decisive patterns",
+check("studio-desk-design references ship the decisive patterns",
       all(x in ms_refs["motion.md"] for x in ["prefers-reduced-motion", "Ruler rails", "Intro loader"])
       and all(x in ms_refs["pages.md"] for x in ["Section variants", "Seasonal skins"]))
 with tempfile.TemporaryDirectory() as t:
     home = Path(t)
     (home / ".claude").mkdir()
     r = run_sync(home, "all", fake_opencode(home / "bin", "2.0.27"))
-    oc_ms = home / ".config" / "opencode" / "skills" / "mercyasuquo-design"
-    cl_ms = home / ".claude" / "skills" / "mercyasuquo-design"
-    check("mercyasuquo-design installs with its references in opencode and claude",
+    oc_ms = home / ".config" / "opencode" / "skills" / "studio-desk-design"
+    cl_ms = home / ".claude" / "skills" / "studio-desk-design"
+    check("studio-desk-design installs with its references in opencode and claude",
           r.returncode == 0 and (oc_ms / "SKILL.md").is_file() and (cl_ms / "SKILL.md").is_file()
           and all((oc_ms / "references" / n).is_file() and (cl_ms / "references" / n).is_file() for n in ms_ref_names)
           and all((oc_ms / "references" / n).read_bytes() == (ms_dir / "references" / n).read_bytes() for n in ms_ref_names))

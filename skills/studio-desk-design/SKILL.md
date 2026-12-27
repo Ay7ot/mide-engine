@@ -1,11 +1,11 @@
 ---
-name: mercyasuquo-design
+name: studio-desk-design
 description: The mercyasuquo.com visual style: grey canvas, white squircle cards, electric blue pills, glossy dot eyebrows, ruler rails, stickers, Figma-desk details. Use when building a portfolio or personal site in this style. Not for dashboards, product UI, or documenting or extracting design systems.
 metadata:
   audience: builder, architect, reviewer
   source: https://mercyasuquo.com
 ---
-# Mercyasuquo Design
+# Studio Desk Design
 
 The design language of mercyasuquo.com, a one-designer portfolio: a calm grey
 studio wall hung with white squircle cards, precise like a Figma canvas, and
