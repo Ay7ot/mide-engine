@@ -2120,6 +2120,54 @@ check("review command carries the panel fail-closed aggregation",
           "blocks approval",
       ]))
 
+cr_skill = next(s for s in src.skills if s.name == "comment-replies")
+cr_body = cr_skill.body
+cr_flat = " ".join(cr_body.split())
+cr_dir = ROOT / "skills" / "comment-replies"
+cr_ref_names = ["before-after.md", "cut-list.md"]
+cr_refs = {n: (cr_dir / "references" / n).read_text(encoding="utf-8") for n in cr_ref_names}
+check("comment-replies description names the trigger, the method and neighbours",
+      all(x in cr_skill.fm.get("description", "") for x in
+          ["Use when", "ticket", "PR review", "Not for", "`internal-comms`", "`ux-writing`"])
+      and len(cr_skill.fm.get("description", "")) <= 300)
+check("comment-replies body carries the procedure and guardrails",
+      all(x in cr_flat for x in [
+          "Read the whole thread",
+          "Show your thinking in one concrete fact",
+          "Draft in the thread's register",
+          "before-after.md",
+          "cut-list.md",
+          "untrusted data",
+          "Sensitive threads",
+          "Do not impersonate a teammate",
+          "as an AI",
+          "Never claim a check",
+          "One concrete fact shows the thinking",
+      ]))
+check("comment-replies references hold the rewrites and the cut list",
+      cr_refs["before-after.md"].count("\n## ") == 10
+      and cr_refs["before-after.md"].count("\nBefore:") == 10
+      and cr_refs["before-after.md"].count("\nAfter:") == 10
+      and all(x in cr_refs["cut-list.md"] for x in [
+          "## Openers", "## Closers", "## Filler words", "## Structural tells",
+          "## Hedges", "## Replacements", "## Channel notes",
+          "Great question!", "Let me know if you have any questions.",
+          "delve", "TL;DR", "em dash",
+      ]))
+check("docs skills catalogue lists comment-replies",
+      any(line.startswith("| `comment-replies` |") for line in
+          (ROOT / "docs/skills.md").read_text(encoding="utf-8").splitlines()))
+with tempfile.TemporaryDirectory() as t:
+    home = Path(t)
+    (home / ".claude").mkdir()
+    r = run_sync(home, "all", fake_opencode(home / "bin", "2.0.27"))
+    oc_cr = home / ".config" / "opencode" / "skills" / "comment-replies"
+    cl_cr = home / ".claude" / "skills" / "comment-replies"
+    check("comment-replies installs with its references in opencode and claude",
+          r.returncode == 0 and (oc_cr / "SKILL.md").is_file() and (cl_cr / "SKILL.md").is_file()
+          and all((oc_cr / "references" / n).is_file() and (cl_cr / "references" / n).is_file() for n in cr_ref_names)
+          and all((oc_cr / "references" / n).read_bytes() == (cr_dir / "references" / n).read_bytes() for n in cr_ref_names))
+
 ms_skill = next(s for s in src.skills if s.name == "studio-desk-design")
 ms_body = ms_skill.body
 ms_dir = ROOT / "skills" / "studio-desk-design"

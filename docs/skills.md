@@ -158,6 +158,7 @@ is the skill's frontmatter description and its `When to use` section.
 | `ux-writing` | writing or reviewing product UI text |
 | `doc-coauthoring` | writing a proposal, spec, PRD or decision doc with the user |
 | `internal-comms` | drafting a team or company-wide update |
+| `comment-replies` | replying to a ticket, issue, PR review or task comment as a teammate |
 | `research` | asked to research a topic, gather docs or API facts, or delegate reading legwork to a background agent |
 | `ppt-visual` | building or redesigning presentation slides, fixing a text-heavy deck, or specifying a slide layout |
 | `brandkit` | generating a brand-guidelines board, logo concept sheet or identity deck image |
