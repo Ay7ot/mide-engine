@@ -2124,11 +2124,12 @@ cr_skill = next(s for s in src.skills if s.name == "comment-replies")
 cr_body = cr_skill.body
 cr_flat = " ".join(cr_body.split())
 cr_dir = ROOT / "skills" / "comment-replies"
-cr_ref_names = ["before-after.md", "cut-list.md"]
+cr_ref_names = ["before-after.md", "cut-list.md", "register.md"]
 cr_refs = {n: (cr_dir / "references" / n).read_text(encoding="utf-8") for n in cr_ref_names}
 check("comment-replies description names the trigger, the method and neighbours",
       all(x in cr_skill.fm.get("description", "") for x in
-          ["Use when", "ticket", "PR review", "Not for", "`internal-comms`", "`ux-writing`"])
+          ["Use when", "ticket", "PR review", "Not for", "`internal-comms`", "`ux-writing`",
+           "`copy-editing`", "`copywriting`"])
       and len(cr_skill.fm.get("description", "")) <= 300)
 check("comment-replies body carries the procedure and guardrails",
       all(x in cr_flat for x in [
@@ -2142,17 +2143,31 @@ check("comment-replies body carries the procedure and guardrails",
           "Do not impersonate a teammate",
           "as an AI",
           "Never claim a check",
+          "No secrets, credentials or personal data",
+          "Reply in the existing thread",
+          "USER.md",
+          "register.md",
+          "knowledge/people/",
           "One concrete fact shows the thinking",
+          "Operator drafting rule applied",
       ]))
+cr_pairs = re.findall(r"\n## ([^\n]+)\n(.*?)(?=\n## |\Z)", cr_refs["before-after.md"], re.S)
 check("comment-replies references hold the rewrites and the cut list",
-      cr_refs["before-after.md"].count("\n## ") == 10
-      and cr_refs["before-after.md"].count("\nBefore:") == 10
-      and cr_refs["before-after.md"].count("\nAfter:") == 10
+      len(cr_pairs) >= 10
+      and all("Before:" in body and "After:" in body for _, body in cr_pairs)
       and all(x in cr_refs["cut-list.md"] for x in [
           "## Openers", "## Closers", "## Filler words", "## Structural tells",
           "## Hedges", "## Replacements", "## Channel notes",
           "Great question!", "Let me know if you have any questions.",
-          "delve", "TL;DR", "em dash",
+          "delve", "TL;DR", "em dash or en dash", "USER.md",
+      ]))
+check("comment-replies files stay dash-free for the operator rule",
+      not any(ch in (cr_body + "".join(cr_refs.values())) for ch in "\u2013\u2014"))
+check("comment-replies register reference covers axes, shapes and person notes",
+      all(x in cr_refs["register.md"] for x in [
+          "## Read the person first", "Voice-note style", "Two-paragraph explainer",
+          "Careful asker", "Voice-note", "## Person notes", "knowledge/people/",
+          "Never put a person note or a real name in the public engine repo",
       ]))
 check("docs skills catalogue lists comment-replies",
       any(line.startswith("| `comment-replies` |") for line in

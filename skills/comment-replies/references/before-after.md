@@ -15,7 +15,8 @@ Before:
 
 After:
 > Yes. `OrderActions.tsx:84` hides Cancel when the status is `cancelled`, and
-> the new test at line 88 covers it. The refund button is unchanged.
+> `OrderActions.test.tsx` covers it with `hides cancel when cancelled`. The
+> refund button is unchanged.
 
 ## 2. Agreeing with a review comment
 
@@ -50,10 +51,9 @@ Before:
 > earliest convenience?
 
 After:
-> Blocked on the staging DB password: `migrate up` fails with `FATAL: password
-> authentication failed` (run 8821). I need either a fresh credentials file
-> from you or access to the `staging-db` secret. Which do you prefer? I'm on
-> the API side meanwhile.
+> Blocked on staging database access. `migrate up` fails with `FATAL: password
+> authentication failed` (run 8821). I filed the access request for you; once
+> that clears I'll rerun it. I'm on the API side meanwhile.
 
 ## 5. "Any update?"
 
@@ -122,5 +122,6 @@ Before:
 > parser to error out. I hope this resolves your question.
 
 After:
-> The config file is missing a trailing newline, so the parser reads the last
-> key as `port` and fails. Adding the newline fixes it.
+> The config file is missing a trailing newline, so the parser drops the last
+> line, `port = 5432`, and fails on the missing value. Adding the newline
+> fixes it.
