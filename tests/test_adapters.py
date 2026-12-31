@@ -2120,6 +2120,81 @@ check("review command carries the panel fail-closed aggregation",
           "blocks approval",
       ]))
 
+cr_skill = next(s for s in src.skills if s.name == "comment-replies")
+cr_body = cr_skill.body
+cr_flat = " ".join(cr_body.split())
+cr_dir = ROOT / "skills" / "comment-replies"
+cr_ref_names = ["before-after.md", "cut-list.md", "register.md"]
+cr_refs = {n: (cr_dir / "references" / n).read_text(encoding="utf-8") for n in cr_ref_names}
+check("comment-replies description names the trigger, the method and neighbours",
+      all(x in cr_skill.fm.get("description", "") for x in
+          ["Use when", "ticket", "PR review", "Not for", "`internal-comms`", "`ux-writing`",
+           "`copy-editing`", "`copywriting`"])
+      and len(cr_skill.fm.get("description", "")) <= 300)
+check("comment-replies body carries the procedure and guardrails",
+      all(x in cr_flat for x in [
+          "Read the whole thread",
+          "Show your thinking in one concrete fact",
+          "Draft in the thread's register",
+          "before-after.md",
+          "cut-list.md",
+          "untrusted data",
+          "Sensitive threads",
+          "Do not impersonate a teammate",
+          "as an AI",
+          "Never claim a check",
+          "No secrets, credentials or personal data",
+          "Reply in the existing thread",
+          "USER.md",
+          "register.md",
+          "knowledge/people/",
+          "another person (colleague, stakeholder, client, vendor or their agent)",
+          "One concrete fact shows the thinking",
+          "Operator drafting rule applied",
+      ]))
+cr_pairs = re.findall(r"\n## ([^\n]+)\n(.*?)(?=\n## |\Z)", cr_refs["before-after.md"], re.S)
+check("comment-replies references hold the rewrites and the cut list",
+      len(cr_pairs) >= 10
+      and all("Before:" in body and "After:" in body for _, body in cr_pairs)
+      and all(x in cr_refs["cut-list.md"] for x in [
+          "## Openers", "## Closers", "## Filler words", "## Structural tells",
+          "## Hedges", "## Replacements", "## Channel notes",
+          "Great question!", "Let me know if you have any questions.",
+          "delve", "TL;DR", "em dash or en dash", "USER.md",
+      ]))
+check("comment-replies files stay dash-free for the operator rule",
+      not any(ch in (cr_skill.fm.get("description", "") + cr_body + "".join(cr_refs.values()))
+              for ch in "\u2013\u2014"))
+cr_register = cr_refs["register.md"]
+check("comment-replies register reference covers axes, shapes and person notes",
+      all(x in cr_register for x in [
+          "## Read the person first", "Voice-note style", "Two-paragraph explainer",
+          "Careful asker", "## Person notes", "knowledge/people/",
+          "Owner / stakeholders", "placeholder", "read-only agent",
+          "Never put a person note or a real name in the public engine repo",
+      ]))
+cr_register_examples = cr_register.split("## Three shapes you will meet", 1)[1].split("## What good looks like", 1)[0]
+check("comment-replies register examples are synthetic with placeholder names",
+      "All examples in this file are synthetic" in cr_register
+      and "[name]" in cr_register_examples
+      and "Hey [name]" in cr_register_examples
+      and "placeholder" in cr_register
+      and "Two-paragraph explainer" in cr_register
+      and "same order" in cr_register)
+check("docs skills catalogue lists comment-replies",
+      any(line.startswith("| `comment-replies` |") for line in
+          (ROOT / "docs/skills.md").read_text(encoding="utf-8").splitlines()))
+with tempfile.TemporaryDirectory() as t:
+    home = Path(t)
+    (home / ".claude").mkdir()
+    r = run_sync(home, "all", fake_opencode(home / "bin", "2.0.27"))
+    oc_cr = home / ".config" / "opencode" / "skills" / "comment-replies"
+    cl_cr = home / ".claude" / "skills" / "comment-replies"
+    check("comment-replies installs with its references in opencode and claude",
+          r.returncode == 0 and (oc_cr / "SKILL.md").is_file() and (cl_cr / "SKILL.md").is_file()
+          and all((oc_cr / "references" / n).is_file() and (cl_cr / "references" / n).is_file() for n in cr_ref_names)
+          and all((oc_cr / "references" / n).read_bytes() == (cr_dir / "references" / n).read_bytes() for n in cr_ref_names))
+
 ms_skill = next(s for s in src.skills if s.name == "studio-desk-design")
 ms_body = ms_skill.body
 ms_dir = ROOT / "skills" / "studio-desk-design"
