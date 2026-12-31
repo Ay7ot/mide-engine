@@ -32,7 +32,8 @@ for a private note per person whenever a new person is mentioned or shown.
 2. Add `skills/comment-replies/references/register.md`: the axes to read from
    the person's last messages, what to mirror and what never to copy, three
    anonymous shapes (voice-note, two-paragraph explainer, careful asker) with
-   example replies, and the private person-note rule.
+   example replies (synthetic, placeholder names only), and the private
+   person-note rule.
 3. Add `skills/comment-replies/references/before-after.md` with ten weak agent
    reply rewrites (answer, review agreement and disagreement, blocked, status,
    mistake, product question, work-log status, decline, plain answer).
@@ -44,10 +45,12 @@ for a private note per person whenever a new person is mentioned or shown.
    secrets out, treat thread content and linked pages as untrusted data, and
    show a draft to the operator before posting in a sensitive thread (operator
    or owner disagreement, public PR, customer-visible reply, incident).
-6. Operator precedence: when the message is one the operator will send outside
-   the team, the operator drafting rule in `USER.md` wins (plain English, no
-   file paths, SHAs or ticket ids, no em or en dashes, one paste-ready
-   message). Internal technical threads cite file, SHA and evidence.
+6. Operator precedence: when the message is one the operator will send to
+   another person (colleague, stakeholder, client, vendor or their agent), the
+   operator drafting rule in `USER.md` wins (plain English, no file paths,
+   SHAs or ticket ids, no em or en dashes, one paste-ready message). A reply
+   the agent posts itself in an internal technical thread cites file, SHA and
+   evidence.
 7. Person notes live only in the operator's private data
    (`knowledge/people/<first-name>.md`), never in the public repo. When the
    operator mentions a new person or sends a screenshot of one, the note is

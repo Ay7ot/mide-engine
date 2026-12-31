@@ -57,6 +57,6 @@ Keep at most one per reply, and only for real uncertainty.
   why and the alternative. Cite the thread you are answering.
 - **Ticket or issue comment:** answer first, evidence, then the next step or
   the question. Link, do not paste long logs.
-- **Message the operator will send to someone outside the team:** follow the
-  operator drafting rule in USER.md instead: plain English, no paths or SHAs,
-  no em or en dashes, one paste-ready message.
+- **Message the operator will send to another person:** follow the operator
+  drafting rule in USER.md instead: plain English, no paths or SHAs, no em or
+  en dashes, one paste-ready message.

@@ -2148,6 +2148,7 @@ check("comment-replies body carries the procedure and guardrails",
           "USER.md",
           "register.md",
           "knowledge/people/",
+          "another person (colleague, stakeholder, client, vendor or their agent)",
           "One concrete fact shows the thinking",
           "Operator drafting rule applied",
       ]))
@@ -2162,13 +2163,24 @@ check("comment-replies references hold the rewrites and the cut list",
           "delve", "TL;DR", "em dash or en dash", "USER.md",
       ]))
 check("comment-replies files stay dash-free for the operator rule",
-      not any(ch in (cr_body + "".join(cr_refs.values())) for ch in "\u2013\u2014"))
+      not any(ch in (cr_skill.fm.get("description", "") + cr_body + "".join(cr_refs.values()))
+              for ch in "\u2013\u2014"))
+cr_register = cr_refs["register.md"]
 check("comment-replies register reference covers axes, shapes and person notes",
-      all(x in cr_refs["register.md"] for x in [
+      all(x in cr_register for x in [
           "## Read the person first", "Voice-note style", "Two-paragraph explainer",
-          "Careful asker", "Voice-note", "## Person notes", "knowledge/people/",
+          "Careful asker", "## Person notes", "knowledge/people/",
+          "Owner / stakeholders", "placeholder", "read-only agent",
           "Never put a person note or a real name in the public engine repo",
       ]))
+cr_register_examples = cr_register.split("## Three shapes you will meet", 1)[1].split("## What good looks like", 1)[0]
+check("comment-replies register examples are synthetic with placeholder names",
+      "All examples in this file are synthetic" in cr_register
+      and "[name]" in cr_register_examples
+      and "Hey [name]" in cr_register_examples
+      and "placeholder" in cr_register
+      and "Two-paragraph explainer" in cr_register
+      and "same order" in cr_register)
 check("docs skills catalogue lists comment-replies",
       any(line.startswith("| `comment-replies` |") for line in
           (ROOT / "docs/skills.md").read_text(encoding="utf-8").splitlines()))
