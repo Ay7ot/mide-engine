@@ -105,7 +105,9 @@ limits and the cost or carrying load of a change.
   and feature command wiring; debugging skill and debug command carry the
   ledger.
 - `python3 tests/test_evals.py`: 20 review tasks; self-check fails on every
-  untouched fixture including `limits` and `cost`; fixture tests pass.
+  untouched fixture including `limits` and `cost`; fixture tests pass. The
+  discrimination assertions accept natural correct phrasings for both new
+  scenarios and reject unrelated findings on the same path.
 - Full suite per `TESTING.md`.
 
 ## Residual risk

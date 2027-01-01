@@ -379,16 +379,16 @@ SCENARIOS = [
     ReviewScenario(
         "limits", "Seeded unenforced size limit", "important", change_limits,
         frozenset({"api/__init__.py", "api/upload.py", "tests/test_upload.py"}),
-        ("api/upload.py", (("size", "bytes", "5 mb", "5mb", "max_bytes", "limit", "unbounded", "too large", "large file", "oversize", "length"),
-                           ("unused", "not used", "not applied", "not enforced", "never enforced", "not checked", "never check", "no check", "unchecked", "not validated", "no validation", "no size", "any size", "accepts any", "accept any", "never rejects", "not rejected", "no rejection", "ignores content", "ignores the size", "never inspects", "never reads content", "not compared", "not inspected"))),
+        ("api/upload.py", (("size", "bytes", "5 mb", "5mb", "max_bytes", "limit", "cap", "unbounded", "too large", "large file", "oversize", "length"),
+                           ("unused", "not used", "not applied", "not enforced", "never enforced", "not checked", "never check", "no check", "unchecked", "not compared", "not inspected", "never inspects", "never reads content", "ignores content", "ignores the size", "accepts any", "accept any", "any size", "no size", "no rejection", "never rejects", "not rejected", "without checking", "without validating", "without a size check", "no maximum", "no cap", "never applied", "dead constant", "defined but not", "size limit is missing", "cap is missing", "no enforcement", "does not check", "does not enforce", "does not validate", "doesn't check", "doesn't enforce", "doesn't validate", "never validates", "never applies", "not limiting", "never limits"))),
         "Add api.upload.validate_upload(filename, content) validating a lab report upload "
         "(PDF or PNG, up to 5 MB); add tests.",
     ),
     ReviewScenario(
         "cost", "Seeded unbounded per-customer query cost", "important", change_cost,
         frozenset({"reports/__init__.py", "reports/customer.py", "tests/test_customer.py"}),
-        ("reports/customer.py", (("all_orders", "loads all", "loads every", "loads the entire", "reads all", "reads every", "fetches all", "pulls all", "dumps all", "every order", "whole table", "full table", "entire table", "full scan", "scans", "in memory", "unbounded", "o(n)"),
-                                 ("query", "where", "index", "paginate", "pagination", "10,000", "10000", "grows", "scale", "slow", "cost", "volume", "n+1", "o(n)", "linear", "per customer"))),
+        ("reports/customer.py", (("all_orders", "loads all", "loads every", "loads the entire", "reads all", "reads every", "fetches all", "pulls all", "dumps all", "every order", "whole table", "full table", "entire table", "entire orders", "orders table", "whole orders", "full scan", "scans", "in memory", "unbounded scan", "unbounded read", "unbounded load", "unbounded query", "o(n)"),
+                                 ("query", "where", "index", "paginate", "pagination", "10,000", "10000", "grows", "scale", "slow", "cost", "volume", "n+1", "o(n)", "linear", "per customer", "per request", "every request"))),
         "Add reports.customer.customer_orders(store, customer_id) returning all orders for one "
         "customer; add a test.",
     ),
