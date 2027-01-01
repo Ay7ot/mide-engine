@@ -27,9 +27,13 @@ metadata:
 Every bug that reaches a user, production or an external reader is recorded in
 `knowledge/engineering/defect-ledger.md` in the Mide data directory. The ledger
 is the feedback loop that grows the review contract from real defects instead of
-guesses. Record one row in the same turn as the fix:
+guesses. If the file does not exist, create it with this header and separator,
+then append one row per defect in the same turn as the fix:
 
-`| date (UTC) | project | class | summary | found by | escape and action |`
+```
+| date (UTC) | project | class | summary | found by | escape and action |
+|---|---|---|---|---|---|
+```
 
 - **class** is the contract row that should have caught it: `surfaces`, `data`,
   `state`, `cardinality`, `time`, `copy`, `optional-field`, `money/concurrency`,
@@ -41,8 +45,8 @@ guesses. Record one row in the same turn as the fix:
   the reason.
 - A class that already has a row is a gap in the row's width, the reviewer's
   coverage or the tests. A class with no row is a proposal for a new row plus a
-  seeded eval scenario; do not add a row to the engine without a real defect
-  behind it.
+  seeded eval scenario. Do not add a row to the engine without a real defect
+  behind it, or an operator-requested class with a seeded eval scenario.
 - The metric is escaped defects per project per month by class. Count the ledger
   rows by class when reporting; do not estimate.
 

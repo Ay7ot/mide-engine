@@ -757,6 +757,8 @@ rev_body = by_name["reviewer"].body
 rev_sem = rev_body.split("## Mandatory semantic passes", 1)[1].split("## Review packet", 1)[0]
 rev_sem_rows = [line for line in rev_sem.splitlines() if line.startswith("| **")]
 check("reviewer semantic table has 10 passes", len(rev_sem_rows) == 10, len(rev_sem_rows))
+check("reviewer semantic table includes limits and cost",
+      any("Limits and cost" in line for line in rev_sem_rows))
 rev_section = rev_body.split("Start with the head SHA you reviewed and a coverage table:", 1)[1].split("Per issue:", 1)[0]
 rev_rows = [line for line in rev_section.splitlines()
             if line.startswith("| ") and "---" not in line and not line.startswith("| Pass |")]
@@ -794,8 +796,7 @@ check("tester risk matrix carries limits and realistic volume",
 check("testing skill carries limits and realistic volume",
       all(x in test_body for x in ["enforced or inherited limit", "10,000 rows"]))
 check("feature command carries the limits and cost rows",
-      all(x in next(c for c in src.commands if c.name == "feature").body
-          for x in ["limits", "cost at 10x"]))
+      "limits, cost at 10x" in next(c for c in src.commands if c.name == "feature").body)
 check("debugging skill carries the defect ledger",
       all(x in next(s for s in src.skills if s.name == "debugging").body
           for x in ["Defect ledger", "knowledge/engineering/defect-ledger.md",

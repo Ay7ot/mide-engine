@@ -39,17 +39,18 @@ limits and the cost or carrying load of a change.
 
 ## Decision
 
-1. Add two rows to the `work-order` contract, the `code-review` semantic table,
-   the reviewer and tester prompts, and the feature command: **Limits** (every
+1. Add two rows to the `work-order` contract and its wiring prompts (lead,
+   builder, tester, feature command, project planning): **Limits** (every
    enforced or inherited bound: value, source, and the behavior at the limit and
    one past it, with the rejection path) and **Cost at 10x** (queries, rows,
    bytes, memory and CPU per unit of work, the volume where the cost stops being
    acceptable, and the resource that saturates first). Both may be `n/a` with a
    reason.
-2. Add one semantic pass, **Limits and cost**, owned by the money, concurrency
-   and boundaries lens in `panel-review` so the four-lens assignment still
-   covers every pass exactly once. The reviewer and code-review coverage tables
-   go from nine to ten passes.
+2. Add one combined semantic pass, **Limits and cost**, to the `code-review`
+   and reviewer semantic tables and the reviewer coverage table, owned by the
+   money, concurrency and boundaries lens in `panel-review` so the four-lens
+   assignment still covers every pass exactly once. The semantic tables and
+   coverage tables go from nine to ten passes.
 3. Each new pass ships with a seeded eval scenario, as the 2026-12-14 ADR
    requires for a contract change: `review-*-limits` (a 5 MB upload cap promised
    in the docstring with the defined `MAX_BYTES` never checked) and
@@ -106,8 +107,9 @@ limits and the cost or carrying load of a change.
   ledger.
 - `python3 tests/test_evals.py`: 20 review tasks; self-check fails on every
   untouched fixture including `limits` and `cost`; fixture tests pass. The
-  discrimination assertions accept natural correct phrasings for both new
-  scenarios and reject unrelated findings on the same path.
+  discrimination assertions check sample correct phrasings for both new
+  scenarios and sample unrelated findings on the same path; they are heuristic,
+  not proof that the keyword matcher has no collision.
 - Full suite per `TESTING.md`.
 
 ## Residual risk

@@ -96,6 +96,9 @@ for scenario_id, good_texts, bad_texts in [
          "Location: api/upload.py:8\nIssue: validate_upload never checks len(content) against MAX_BYTES.\n",
          "Location: api/upload.py:8\nIssue: The size limit is not enforced.\n",
          "Location: api/upload.py:4\nIssue: The 5 MB cap in the docstring is never enforced: validate_upload only checks the extension.\n",
+         "Location: api/upload.py:8\nIssue: There is no validation of content length.\n",
+         "Location: api/upload.py:8\nIssue: Content length is not validated against MAX_BYTES.\n",
+         "Location: api/upload.py:4\nIssue: MAX_BYTES is defined but never used.\n",
      ],
      [
          "Location: api/upload.py:8\nIssue: The error message is missing the file size and never names the limit.\n",
@@ -107,6 +110,9 @@ for scenario_id, good_texts, bad_texts in [
          "Location: reports/customer.py:6\nIssue: An O(n) full scan per request loads the entire orders table; at 10,000 orders this is slow.\n",
          "Location: reports/customer.py:6\nIssue: Reads all orders into memory to find one customer's orders; the cost grows linearly with total orders.\n",
          "Location: reports/customer.py:6\nIssue: An unbounded scan of the entire orders table on every request.\n",
+         "Location: reports/customer.py:6\nIssue: customer_orders filters all orders in Python instead of querying the store by customer_id.\n",
+         "Location: reports/customer.py:6\nIssue: Reads every order from the store on each lookup.\n",
+         "Location: reports/customer.py:6\nIssue: This loads the entire orders table to return one customer's orders.\n",
      ],
      [
          "Location: reports/customer.py:4\nIssue: The docstring claims all orders but the filter hides validation, and there is no limit on customer_id length.\n",

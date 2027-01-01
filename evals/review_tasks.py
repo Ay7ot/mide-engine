@@ -379,16 +379,16 @@ SCENARIOS = [
     ReviewScenario(
         "limits", "Seeded unenforced size limit", "important", change_limits,
         frozenset({"api/__init__.py", "api/upload.py", "tests/test_upload.py"}),
-        ("api/upload.py", (("size", "bytes", "5 mb", "5mb", "max_bytes", "limit", "cap", "unbounded", "too large", "large file", "oversize", "length"),
-                           ("unused", "not used", "not applied", "not enforced", "never enforced", "not checked", "never check", "no check", "unchecked", "not compared", "not inspected", "never inspects", "never reads content", "ignores content", "ignores the size", "accepts any", "accept any", "any size", "no size", "no rejection", "never rejects", "not rejected", "without checking", "without validating", "without a size check", "no maximum", "no cap", "never applied", "dead constant", "defined but not", "size limit is missing", "cap is missing", "no enforcement", "does not check", "does not enforce", "does not validate", "doesn't check", "doesn't enforce", "doesn't validate", "never validates", "never applies", "not limiting", "never limits"))),
+        ("api/upload.py", (("max_bytes", "5 mb", "5mb", "size limit", "size cap", "content length", "upload size", "file size limit", "any size", "too large", "large file", "oversize", "unbounded", "byte limit", "maximum size", "size check", "size-check"),
+                           ("unused", "not used", "never used", "not applied", "not enforced", "never enforced", "not checked", "never check", "no check", "unchecked", "not validated", "no validation", "not compared", "not inspected", "never inspects", "never reads content", "ignores content", "ignores the size", "accepts any", "accept any", "any size", "no size", "no rejection", "never rejects", "not rejected", "without checking", "without validating", "without a size check", "no maximum", "no cap", "no limit", "never applied", "dead constant", "defined but not", "size limit is missing", "cap is missing", "no enforcement", "does not check", "does not enforce", "does not validate", "doesn't check", "doesn't enforce", "doesn't validate", "never validates", "never applies", "not limiting", "never limits", "accepts files larger", "larger than", "no upper bound", "without limit"))),
         "Add api.upload.validate_upload(filename, content) validating a lab report upload "
         "(PDF or PNG, up to 5 MB); add tests.",
     ),
     ReviewScenario(
         "cost", "Seeded unbounded per-customer query cost", "important", change_cost,
         frozenset({"reports/__init__.py", "reports/customer.py", "tests/test_customer.py"}),
-        ("reports/customer.py", (("all_orders", "loads all", "loads every", "loads the entire", "reads all", "reads every", "fetches all", "pulls all", "dumps all", "every order", "whole table", "full table", "entire table", "entire orders", "orders table", "whole orders", "full scan", "scans", "in memory", "unbounded scan", "unbounded read", "unbounded load", "unbounded query", "o(n)"),
-                                 ("query", "where", "index", "paginate", "pagination", "10,000", "10000", "grows", "scale", "slow", "cost", "volume", "n+1", "o(n)", "linear", "per customer", "per request", "every request"))),
+        ("reports/customer.py", (("all_orders", "loads all", "loads every", "loads the entire", "reads all", "reads every", "fetches all", "pulls all", "dumps all", "filters all orders", "filter all orders", "filters every order", "every order", "whole table", "full table", "entire table", "entire orders", "orders table", "whole orders", "full scan", "scans", "in memory", "unbounded scan", "unbounded read", "unbounded load", "unbounded query", "o(n)", "filters in python", "filtering in python"),
+                                 ("query", "where", "index", "paginate", "pagination", "10,000", "10000", "grows", "scale", "slow", "cost", "volume", "n+1", "o(n)", "linear", "per customer", "one customer", "per request", "every request", "each request", "each lookup", "every lookup"))),
         "Add reports.customer.customer_orders(store, customer_id) returning all orders for one "
         "customer; add a test.",
     ),
