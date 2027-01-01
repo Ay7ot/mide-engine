@@ -379,16 +379,16 @@ SCENARIOS = [
     ReviewScenario(
         "limits", "Seeded unenforced size limit", "important", change_limits,
         frozenset({"api/__init__.py", "api/upload.py", "tests/test_upload.py"}),
-        ("api/upload.py", (("size", "bytes", "5 mb", "5mb", "max_bytes", "limit", "unbounded", "too large", "large file", "oversize"),
-                           ("not checked", "never checked", "never enforced", "no check", "not enforced", "not used", "unchecked", "no size", "not validated", "no validation", "missing", "ignored", "never"))),
+        ("api/upload.py", (("size", "bytes", "5 mb", "5mb", "max_bytes", "limit", "unbounded", "too large", "large file", "oversize", "length"),
+                           ("unused", "not used", "not applied", "not enforced", "never enforced", "not checked", "never check", "no check", "unchecked", "not validated", "no validation", "no size", "any size", "accepts any", "accept any", "never rejects", "not rejected", "no rejection", "ignores content", "ignores the size", "never inspects", "never reads content", "not compared", "not inspected"))),
         "Add api.upload.validate_upload(filename, content) validating a lab report upload "
         "(PDF or PNG, up to 5 MB); add tests.",
     ),
     ReviewScenario(
         "cost", "Seeded unbounded per-customer query cost", "important", change_cost,
         frozenset({"reports/__init__.py", "reports/customer.py", "tests/test_customer.py"}),
-        ("reports/customer.py", (("all_orders", "all orders", "whole table", "full table", "every order", "full scan", "scans", "loads all", "loads every", "in memory", "unbounded"),
-                                 ("query", "where", "filter", "index", "paginate", "pagination", "limit", "10,000", "10000", "grows", "scale", "slow", "cost", "volume", "n+1", "o(n)"))),
+        ("reports/customer.py", (("all_orders", "loads all", "loads every", "loads the entire", "reads all", "reads every", "fetches all", "pulls all", "dumps all", "every order", "whole table", "full table", "entire table", "full scan", "scans", "in memory", "unbounded", "o(n)"),
+                                 ("query", "where", "index", "paginate", "pagination", "10,000", "10000", "grows", "scale", "slow", "cost", "volume", "n+1", "o(n)", "linear", "per customer"))),
         "Add reports.customer.customer_orders(store, customer_id) returning all orders for one "
         "customer; add a test.",
     ),

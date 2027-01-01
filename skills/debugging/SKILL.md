@@ -31,8 +31,8 @@ guesses. Record one row in the same turn as the fix:
 
 `| date (UTC) | project | class | summary | found by | escape and action |`
 
-- **class** is the contract row that should have caught it: `data`, `state`,
-  `cardinality`, `time`, `copy`, `optional-field`, `money/concurrency`,
+- **class** is the contract row that should have caught it: `surfaces`, `data`,
+  `state`, `cardinality`, `time`, `copy`, `optional-field`, `money/concurrency`,
   `limits`, `cost`, `system-design`, or `no row` when no row exists yet.
 - **found by**: review gate, test, CI, production, external reader.
 - **escape and action**: why it escaped (the missing or too-narrow row, the

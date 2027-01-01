@@ -100,7 +100,7 @@ limits and the cost or carrying load of a change.
 
 ## Validation
 
-- `python3 tests/test_adapters.py`: 11 semantic passes in code-review, reviewer
+- `python3 tests/test_adapters.py`: 10 semantic passes in code-review, reviewer
   and panel lens table; new work-order rows, template rows, lead/builder/tester
   and feature command wiring; debugging skill and debug command carry the
   ledger.

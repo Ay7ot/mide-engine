@@ -9,7 +9,7 @@ metadata:
 ## When to use
 - Delegating implementation, testing or review to a subagent.
 - Writing a plan task that someone else will execute.
-- A change touches a user flow, a query, a status, a date, a count or a money path and the brief is still a sentence.
+- A change touches a user flow, a query, a status, a date, a count, a money path, a limit or a list that grows and the brief is still a sentence.
 - A change adds, removes or changes a runtime component, external or internal dependency, cache, queue, background job, data store, public API or cross-service call.
 
 A work order is not a summary. It is the contract the builder implements and the reviewer checks. It is ready to build only when every row has a value or `n/a` with a reason, every triggered system design row has the failure it removes, the failure it introduces, the signal, the owner and the rollback, and every external row has a source and date. `research pending` is a draft-only state; a work order with a pending external row is not ready for the plan or the review.

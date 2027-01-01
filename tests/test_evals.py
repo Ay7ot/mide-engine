@@ -34,6 +34,8 @@ ids = [t.id for t in TASKS] + [t.id for t in REVIEW_TASKS]
 assert len(TASKS) == 10, f"expected 10 core tasks, got {len(TASKS)}"
 assert len(REVIEW_TASKS) == 20, f"expected 20 review tasks, got {len(REVIEW_TASKS)}"
 assert len(set(ids)) == len(ids), f"duplicate task ids: {ids}"
+assert {"limits", "cost"} <= {s.id for s in SCENARIOS}, \
+    "expected the limits and cost review scenarios"
 assert all(t.complexity in ("important", "complex") for t in REVIEW_TASKS), \
     "panel/ single review tasks must use a complexity the panel protocol allows"
 
@@ -82,6 +84,41 @@ for text, path in [
     if not _finding(text, path, (("cancelled", "offset", "wrong"),)):
         ok = False
         print(f"PARSER FAIL _finding did not match {path!r} in {text!r}")
+
+# New limits and cost scenarios: natural correct findings match; unrelated
+# findings on the same path do not.
+_by_id = {s.id: s for s in SCENARIOS}
+for scenario_id, good_texts, bad_texts in [
+    ("limits",
+     [
+         "Location: api/upload.py:8\nIssue: MAX_BYTES is defined but unused; uploads of any size are accepted.\n",
+         "Location: api/upload.py:5\nIssue: The documented 5 MB cap is not applied to content.\n",
+         "Location: api/upload.py:8\nIssue: validate_upload never checks len(content) against MAX_BYTES.\n",
+         "Location: api/upload.py:8\nIssue: The size limit is not enforced.\n",
+         "Location: api/upload.py:8\nIssue: There is no validation of content length.\n",
+     ],
+     [
+         "Location: api/upload.py:8\nIssue: The error message is missing the file size and never names the limit.\n",
+     ]),
+    ("cost",
+     [
+         "Location: reports/customer.py:6\nIssue: customer_orders calls store.all_orders() and filters in Python, so it loads every order in memory instead of querying with a where clause and paginating.\n",
+         "Location: reports/customer.py:6\nIssue: An O(n) full scan per request loads the entire orders table; at 10,000 orders this is slow.\n",
+         "Location: reports/customer.py:6\nIssue: Reads all orders into memory to find one customer's orders; the cost grows linearly with total orders.\n",
+     ],
+     [
+         "Location: reports/customer.py:4\nIssue: The docstring claims all orders but the filter hides validation, and there is no limit on customer_id length.\n",
+     ]),
+]:
+    _path, _groups = _by_id[scenario_id].defect
+    for _text in good_texts:
+        if not _finding(_text, _path, _groups):
+            ok = False
+            print(f"DISCRIMINATION FAIL {scenario_id}: correct finding not matched: {_text!r}")
+    for _text in bad_texts:
+        if _finding(_text, _path, _groups):
+            ok = False
+            print(f"DISCRIMINATION FAIL {scenario_id}: unrelated finding matched: {_text!r}")
 
 # Checker behaviour: correct, wrong verdict, wrong finding, edited file, deleted file.
 work = Path(os.environ.get("MIDE_EVAL_WORK", "/tmp/opencode/mide-evals")) / "checker-check"

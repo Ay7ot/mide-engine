@@ -633,6 +633,12 @@ check("feature command carries the system design gate",
       "system-design-review" in next(c for c in src.commands if c.name == "feature").body)
 check("project-planning carries the system design row",
       "system design" in next(s for s in src.skills if s.name == "project-planning").body)
+check("project-planning carries the limits and cost rows",
+      "limits, cost at 10x" in next(s for s in src.skills if s.name == "project-planning").body)
+check("skills catalogue work-order trigger mentions a limit or a list that grows",
+      "a limit or a list that grows" in (ROOT / "docs/skills.md").read_text(encoding="utf-8"))
+check("debugging ledger vocabulary names the surfaces row",
+      "`surfaces`" in next(s for s in src.skills if s.name == "debugging").body)
 sd_body = next(s for s in src.skills if s.name == "system-design-review").body
 cr_body = next(s for s in src.skills if s.name == "code-review").body
 test_body = next(s for s in src.skills if s.name == "testing").body
@@ -748,6 +754,9 @@ check("architecture-analysis carries external sources",
 check("research command carries the component evidence format",
       "component evidence" in next(c for c in src.commands if c.name == "research").body)
 rev_body = by_name["reviewer"].body
+rev_sem = rev_body.split("## Mandatory semantic passes", 1)[1].split("## Review packet", 1)[0]
+rev_sem_rows = [line for line in rev_sem.splitlines() if line.startswith("| **")]
+check("reviewer semantic table has 10 passes", len(rev_sem_rows) == 10, len(rev_sem_rows))
 rev_section = rev_body.split("Start with the head SHA you reviewed and a coverage table:", 1)[1].split("Per issue:", 1)[0]
 rev_rows = [line for line in rev_section.splitlines()
             if line.startswith("| ") and "---" not in line and not line.startswith("| Pass |")]
