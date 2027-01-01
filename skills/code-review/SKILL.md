@@ -68,6 +68,7 @@ Run these in addition to the passes above. They catch the bugs that survive type
 | **Copy truth** | Every user-facing promise (charge timing, availability, next step) against the code path that actually runs. | copy -> code path |
 | **Optional-field render** | Every combination of optional fields. Does a details control open when any field is present? | field set -> rendered |
 | **Money and concurrency** | Every event ordering, retry, double submit, webhook delay, partial failure and idempotency key. | ordering -> outcome |
+| **Limits and cost** | Every enforced or inherited bound (length, count, size, page size, rate, timeout, concurrency): its value and its path at the limit and one past it. Every loop, query, join, payload or render over a growing set: query count, rows scanned, bytes, memory, and the volume where the cost stops being acceptable. Look for an unbounded list, a limit with no rejection path, a page size with no cap, an N+1 query, and a value that is fine at 10 rows and fatal at 10,000. | limit -> rejection path; query -> volume |
 | **System design** | Every runtime component the change adds, removes or changes. Does the work order carry the system design block and the research evidence? For each present component: failure removed, failure introduced, signal, owner, rollback and source. For each absent component: reason. Does every external row have a source and date? A `research pending` row at review time is a blocker. Look for a cache without invalidation, a queue without idempotency, a retry without a budget, a health check that lies, a dependency without a timeout, and a dashboard without an alert. | component -> failure -> signal -> source |
 
 A pass that does not apply gets `n/a` and the reason. A pass you did not run is a gap, not a zero.
@@ -107,6 +108,7 @@ Start with the head SHA and a coverage table:
 | Copy truth | yes / n/a | count |
 | Optional-field render | yes / n/a | count |
 | Money and concurrency | yes / n/a | count |
+| Limits and cost | yes / n/a | count |
 | System design | yes / n/a | count |
 
 Per issue: **Severity** (blocker / major / minor / nit), **Location** (path:line),
@@ -127,7 +129,7 @@ and any part of the scope you could not review (and why).
 - [ ] Review packet complete; verification evidence read or the gap stated
 - [ ] `TESTING.md` and visual QA claims, when present, checked against raw output and evidence
 - [ ] Every pass run, candidates written before judging
-- [ ] Semantic passes run: surfaces, data provenance, state matrix, cardinality, time, copy truth, optional fields, money/concurrency, system design
+- [ ] Semantic passes run: surfaces, data provenance, state matrix, cardinality, time, copy truth, optional fields, money/concurrency, limits and cost, system design
 - [ ] Requirements, acceptance criteria and approved architecture checked
 - [ ] Removed behaviour accounted for
 - [ ] Callers of changed functions checked; external compatibility checked

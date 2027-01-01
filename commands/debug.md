@@ -17,9 +17,10 @@ Run the Mide debug workflow. Problem: $ARGUMENTS
 7. **Test hypotheses.** Gather evidence to support/refute each hypothesis (logs, tests, targeted experiments) BEFORE modifying code.
 8. **Implement a fix.** Only after a hypothesis is supported. Smallest correct change; follow conventions.
 9. **Add regression tests.** Add a test that would have caught this bug.
-10. **Verify the fix.** Run tests, typecheck, lint, build. Confirm the reproduction no longer fails.
-11. **Update knowledge.** `update_project_state` with root cause + fix; `record_task` if useful.
-12. **Report.** Root cause (with evidence), the fix, verification evidence, regression coverage.
+10. **Classify the defect.** Record a row in the defect ledger at `knowledge/engineering/defect-ledger.md` in the Mide data directory, following the `debugging` skill: class, found by, why it escaped and what changed (a contract row, a regression test, an eval scenario, or nothing with the reason).
+11. **Verify the fix.** Run tests, typecheck, lint, build. Confirm the reproduction no longer fails.
+12. **Update knowledge.** `update_project_state` with root cause + fix; `record_task` if useful.
+13. **Report.** Root cause (with evidence), the fix, verification evidence, regression coverage, the defect class, and the ledger action.
 
 ## Discipline
 - Do NOT immediately modify code based on the first hypothesis. Investigate, reproduce, and test hypotheses first.

@@ -260,7 +260,9 @@ verification commands in its allowlist; if a command is not permitted, the
 tester runs it and passes the raw output. It runs the `code-review` passes,
 including a cross-boundary pass and the semantic passes: surface inventory, data
 provenance, state matrix, cardinality, time, copy truth, optional-field render,
-money/concurrency, and system design. The system design pass checks the
+money/concurrency, limits and cost, and system design. The limits and cost pass
+checks every enforced or inherited bound with its rejection path, and the cost
+of every loop, query, payload or render at realistic volume. The system design pass checks the
 component table for triggered changes: every present component has the failure
 it removes, the failure it introduces, the signal, the owner, the rollback and a
 source for its external facts; every absent component has a reason. A

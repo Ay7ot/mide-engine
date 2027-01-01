@@ -41,6 +41,8 @@ Use the `work-order` skill's contract. The lead's work order may already contain
 | **Time** | Every date comparison, date-only vs timestamp, local vs UTC, day/month boundary, DST, "today"/"this month" preset and clamped navigation. |
 | **Copy truth** | Every user-facing promise (charge timing, availability, next step) against the code path that actually runs. |
 | **Money and concurrency** | Every event ordering, retry, double submit, webhook delay, partial failure and idempotency key on a money path. |
+| **Limits** | Every enforced or inherited bound: the value, the source, and what happens at the limit and one past it. |
+| **Cost at 10x** | What one unit of work costs (queries, rows, bytes, memory) and the volume where it stops being acceptable. |
 | **System design** | Every runtime component the change adds, removes or changes: scale, latency and availability, consistency, resilience, operations, top risks. For each present component: failure removed, failure introduced, signal, owner, rollback and source. For each absent component: why it is safe to omit, and the limit that would make it necessary. |
 | **Review artifacts** | What to publish to the pull request's Artifacts tab (Markdown or self-contained HTML, name, commit association), or `n/a`. Assemble the content locally using `pr-artifacts`; the lead publishes unless the work order assigns publication. |
 
@@ -51,6 +53,7 @@ If a row does not apply, write `n/a` and the reason. If the work order does not 
 - A source-pin test (regex or `readFileSync` over a source file) is not evidence for logic, money, time, state or copy. Use source pins only for wiring and security invariants, and say so.
 - For UI: cover the state matrix and the optional-field combinations. Add at least one date/time test west and east of UTC where the surface has a date.
 - For money and concurrency: cover the event orderings, the double submit, the retry and the partial failure.
+- For limits and cost: test at the limit and one past it; seed realistic volume (thousands of rows, not 3) and assert the query count, the row bound or the time budget.
 - For a change that adds, removes or changes a runtime component or dependency: cover the stale cache, the duplicate queue delivery, the retry storm, the health check that lies, the dependency timeout and the partial failure. If the work order has no system design row, stop and report.
 - Run the full suite, typecheck, lint and build. If a command cannot run, report exactly what is missing instead of claiming success.
 

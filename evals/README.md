@@ -69,7 +69,7 @@ agent's diff and `git status` behave normally.
 
 ## Review protocol suite (single reviewer vs panel)
 
-`--suite review` adds 16 tasks: eight review scenarios x two protocols. Each
+`--suite review` adds 20 tasks: ten review scenarios x two protocols. Each
 scenario commits a small change on a `base` tag; the agent reviews `base..HEAD`
 and writes `REVIEW.md`. The `single` variant invokes one reviewer; the `panel`
 variant loads `panel-review` and spawns four independent lens reviewers, then
@@ -84,6 +84,8 @@ only the protocol instruction differs.
 | `review-*-money` | retry drops the idempotency key and can double charge |
 | `review-*-system-design` | `lru_cache(maxsize=None)` with no invalidation or bound |
 | `review-*-data` | profile currency is hardcoded instead of read from the user |
+| `review-*-limits` | upload docstring promises a 5 MB cap; the defined `MAX_BYTES` is never checked |
+| `review-*-cost` | per-customer lookup loads every order and filters in memory, with no query bound or pagination |
 | `review-*-offbyone` | `last_n(items, 0)` returns every item |
 | `review-*-clean` | no defect; must APPROVE without a blocker (false-positive check) |
 
@@ -119,7 +121,7 @@ Decision rule (recorded in `docs/decisions/2026-12-21-panel-review-and-review-ev
 switch the default to the panel only if the window shows higher protocol pass
 rate (seeded-defect recall without clean-change false blockers) at an acceptable
 cost and wall-clock increase. Until then the single reviewer stays the default.
-Eight scenarios is a small sample; repeat any scenario where the protocols
+Ten scenarios is a small sample; repeat any scenario where the protocols
 disagree before treating it as a result.
 
 ## Results

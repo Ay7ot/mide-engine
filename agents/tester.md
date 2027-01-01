@@ -53,6 +53,8 @@ Before running anything, list the rows that can fail:
 - every event ordering, retry, double submit and partial failure
 - every runtime component the change adds, removes or changes: cache, queue, retry, health check, rate limit, dependency timeout and observability signal
 - every external limit, quota, SLA, retention or failure mode the change depends on, against the cited source
+- every enforced or inherited limit: the value, the behavior at the limit and one past it
+- the cost of every query, loop, payload or render at realistic volume (10,000 rows or 100 concurrent requests, not 3)
 - every pull request artifact the work order asks for: target repo/PR, name, type, commit association, attachment limits, partial attachment failure, and that the body, attachments and embedded HTML contain no secrets, PII/PHI or active remote content
 - every entry point that reaches the changed surface
 

@@ -15,6 +15,7 @@ metadata:
 - Prefer deterministic tools: test runner, typecheck, lint, build, static analysis. LLM judgment is secondary evidence.
 - Test behavior, not implementation. Assert on observable outcomes.
 - Cover the risky paths: boundaries, empty input, invalid input, failure injection, concurrency, idempotency, timezones, unicode.
+- For a limit, test at the limit and one past it. For cost, seed realistic volume (thousands of rows, not 3) and assert the query count, the row bound or the response time budget.
 - Each bug fix ships with a regression test that would have failed before the fix.
 - Isolation: no shared mutable global state between tests; clean up after each.
 - Deterministic tests: no sleeps, no flaky timing; freeze time, inject clocks, use hermetic dependencies.
@@ -35,6 +36,8 @@ Before writing tests, list the rows that can fail:
 - every runtime component the change adds, removes or changes: cache, queue, retry, health check, rate limit, dependency timeout and observability signal
 - every external limit, quota, SLA, retention or failure mode the change depends on, against the cited source
 - every load, latency and availability budget the change can affect
+- every enforced or inherited limit: the value, the behavior at the limit and one past it
+- the cost of every query, loop, payload or render at realistic volume (10,000 rows or 100 concurrent requests, not 3)
 - every entry point that reaches the changed surface
 
 For each row, write the observable outcome and the test that proves it. A row with no test is a coverage gap you must report.

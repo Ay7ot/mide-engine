@@ -39,6 +39,8 @@ Load the `work-order` skill to build the contract. A builder task is not ready u
 - the time map: every date comparison, local/UTC boundary, preset and clamp
 - the copy map: every user-facing promise against the code path that runs
 - the money and concurrency map: event orderings, retries, double submits and partial failures
+- the limits map: every enforced or inherited bound (length, count, size, page size, rate, timeout, concurrency), its value, and the path at the limit and one past it
+- the cost-at-10x map: what one unit of work costs (queries, rows, bytes, memory) and the volume where it stops being acceptable
 - the system design block: scale, latency and availability, consistency, resilience, operations, the component check (present/absent, failure removed, failure introduced, signal, owner, rollback, source), and the top three risks
 - the review artifacts: what to publish to the pull request's Artifacts tab, the format (Markdown or self-contained HTML), the artifact name and the commit association, or `n/a` with the reason
 - the research field: research ids or sources for the external component facts, or `n/a`
