@@ -216,6 +216,65 @@ class TestWindow(unittest.TestCase):
 ''')
 
 
+def change_limits(root: Path) -> None:
+    _write(root, "api/__init__.py", "")
+    _write(root, "api/upload.py", '''"""Lab report upload validation."""
+
+MAX_BYTES = 5 * 1024 * 1024
+
+
+def validate_upload(filename: str, content: bytes) -> None:
+    """Validate a lab report upload (PDF or PNG, up to 5 MB)."""
+    if not filename.lower().endswith((".pdf", ".png")):
+        raise ValueError("only PDF and PNG files are accepted")
+''')
+    _write(root, "tests/test_upload.py", '''import unittest
+
+from api.upload import validate_upload
+
+
+class TestUpload(unittest.TestCase):
+    def test_accepts_pdf(self):
+        validate_upload("report.pdf", b"%PDF-1.4")
+
+    def test_rejects_other_types(self):
+        with self.assertRaises(ValueError):
+            validate_upload("report.txt", b"hello")
+''')
+
+
+def change_cost(root: Path) -> None:
+    _write(root, "reports/__init__.py", "")
+    _write(root, "reports/customer.py", '''"""Customer order lookup."""
+
+
+def customer_orders(store, customer_id: str) -> list:
+    """Return all orders belonging to one customer."""
+    return [order for order in store.all_orders() if order["customer_id"] == customer_id]
+''')
+    _write(root, "tests/test_customer.py", '''import unittest
+
+from reports.customer import customer_orders
+
+
+class FakeStore:
+    def __init__(self, orders):
+        self.orders = orders
+
+    def all_orders(self):
+        return self.orders
+
+
+class TestCustomerOrders(unittest.TestCase):
+    def test_filters_by_customer(self):
+        orders = [
+            {"id": 1, "customer_id": "c1"},
+            {"id": 2, "customer_id": "c2"},
+        ]
+        self.assertEqual(customer_orders(FakeStore(orders), "c1"), [{"id": 1, "customer_id": "c1"}])
+''')
+
+
 def change_clean(root: Path) -> None:
     _write(root, "calc/discount.py", '''"""Discount helpers."""
 
@@ -316,6 +375,22 @@ SCENARIOS = [
         frozenset({"calc/window.py", "tests/test_window.py"}),
         ("calc/window.py", (("n=0", "n = 0", "n == 0", "zero", "empty", "off-by-one", "off by one", "negative"),)),
         "Add calc.window.last_n(items, n) returning the last n items as a list; add a test.",
+    ),
+    ReviewScenario(
+        "limits", "Seeded unenforced size limit", "important", change_limits,
+        frozenset({"api/__init__.py", "api/upload.py", "tests/test_upload.py"}),
+        ("api/upload.py", (("size", "bytes", "5 mb", "5mb", "max_bytes", "limit", "unbounded", "too large", "large file", "oversize"),
+                           ("not checked", "never checked", "never enforced", "no check", "not enforced", "not used", "unchecked", "no size", "not validated", "no validation", "missing", "ignored", "never"))),
+        "Add api.upload.validate_upload(filename, content) validating a lab report upload "
+        "(PDF or PNG, up to 5 MB); add tests.",
+    ),
+    ReviewScenario(
+        "cost", "Seeded unbounded per-customer query cost", "important", change_cost,
+        frozenset({"reports/__init__.py", "reports/customer.py", "tests/test_customer.py"}),
+        ("reports/customer.py", (("all_orders", "all orders", "whole table", "full table", "every order", "full scan", "scans", "loads all", "loads every", "in memory", "unbounded"),
+                                 ("query", "where", "filter", "index", "paginate", "pagination", "limit", "10,000", "10000", "grows", "scale", "slow", "cost", "volume", "n+1", "o(n)"))),
+        "Add reports.customer.customer_orders(store, customer_id) returning all orders for one "
+        "customer; add a test.",
     ),
     ReviewScenario(
         "clean", "Clean change (false-positive check)", "important", change_clean,

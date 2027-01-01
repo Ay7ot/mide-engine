@@ -736,9 +736,11 @@ check("code-review skill carries the source check",
 cr_sem = cr_body.split("## Semantic passes", 1)[1].split("## Cross-boundary pass", 1)[0]
 cr_sem_rows = [line for line in cr_sem.splitlines()
                if line.startswith("| ") and "---" not in line and not line.startswith("| Pass |")]
-check("code-review semantic table has 9 passes", len(cr_sem_rows) == 9, len(cr_sem_rows))
+check("code-review semantic table has 10 passes", len(cr_sem_rows) == 10, len(cr_sem_rows))
 check("code-review semantic table includes system design",
       any("System design" in line for line in cr_sem_rows))
+check("code-review semantic table includes limits and cost",
+      any("Limits and cost" in line for line in cr_sem_rows))
 aa_body = next(s for s in src.skills if s.name == "architecture-analysis").body
 check("architecture-analysis carries external sources",
       "external rows have a source and date" in aa_body
@@ -749,15 +751,19 @@ rev_body = by_name["reviewer"].body
 rev_section = rev_body.split("Start with the head SHA you reviewed and a coverage table:", 1)[1].split("Per issue:", 1)[0]
 rev_rows = [line for line in rev_section.splitlines()
             if line.startswith("| ") and "---" not in line and not line.startswith("| Pass |")]
-check("reviewer coverage table has 9 passes", len(rev_rows) == 9, len(rev_rows))
+check("reviewer coverage table has 10 passes", len(rev_rows) == 10, len(rev_rows))
 check("reviewer coverage table includes system design", any("System design" in line for line in rev_rows))
+check("reviewer coverage table includes limits and cost",
+      any("Limits and cost" in line for line in rev_rows))
 cr_body = next(s for s in src.skills if s.name == "code-review").body
 cr_section = cr_body.split("## Output format", 1)[1].split("## Rules", 1)[0]
 cr_rows = [line for line in cr_section.splitlines()
            if line.startswith("| ") and "---" not in line and not line.startswith("| Pass |")]
-check("code-review output table has 9 passes", len(cr_rows) == 9, len(cr_rows))
+check("code-review output table has 10 passes", len(cr_rows) == 10, len(cr_rows))
 check("code-review output table includes system design",
       any("System design" in line for line in cr_rows))
+check("code-review output table includes limits and cost",
+      any("Limits and cost" in line for line in cr_rows))
 check("code-review checklist names system design",
       "system design" in cr_body.split("## Checklist", 1)[1].lower())
 test_body = next(s for s in src.skills if s.name == "testing").body
@@ -765,6 +771,28 @@ check("testing skill carries runtime component failure paths",
       all(x in test_body for x in ["runtime component", "cache", "queue", "retry", "health check"]))
 check("testing skill carries the load and availability row",
       "load, latency and availability budget" in test_body)
+wo_body = next(s for s in src.skills if s.name == "work-order").body
+check("work-order skill carries the limits and cost rows",
+      all(x in wo_body for x in ["| **Limits** |", "| **Cost at 10x** |"]))
+check("work-order template carries the limits and cost rows",
+      all(x in wo_body for x in ["Limits:\n", "Cost at 10x:\n"]))
+check("lead work order carries the limits and cost maps",
+      all(x in by_name["lead"].body for x in ["limits map", "cost-at-10x map"]))
+check("builder contract carries limits and cost",
+      all(x in by_name["builder"].body for x in ["**Limits**", "**Cost at 10x**"]))
+check("tester risk matrix carries limits and realistic volume",
+      all(x in by_name["tester"].body for x in ["enforced or inherited limit", "10,000 rows"]))
+check("testing skill carries limits and realistic volume",
+      all(x in test_body for x in ["enforced or inherited limit", "10,000 rows"]))
+check("feature command carries the limits and cost rows",
+      all(x in next(c for c in src.commands if c.name == "feature").body
+          for x in ["limits", "cost at 10x"]))
+check("debugging skill carries the defect ledger",
+      all(x in next(s for s in src.skills if s.name == "debugging").body
+          for x in ["Defect ledger", "knowledge/engineering/defect-ledger.md",
+                    "escaped defects per project per month"]))
+check("debug command records the defect ledger row",
+      "defect ledger" in next(c for c in src.commands if c.name == "debug").body)
 merge_body = next(c for c in src.commands if c.name == "merge").body
 check("merge gate requires the system design row", "System design" in merge_body)
 check("merge gate has no fixed pass count",
@@ -2070,9 +2098,10 @@ with tempfile.TemporaryDirectory() as t:
 
 print("test_adapters: panel review protocol")
 panel_body = next(s for s in src.skills if s.name == "panel-review").body
-NINE_SEMANTIC_PASSES = [
+TEN_SEMANTIC_PASSES = [
     "Surface inventory", "Data provenance", "State matrix", "Cardinality", "Time",
-    "Copy truth", "Optional-field render", "Money and concurrency", "System design",
+    "Copy truth", "Optional-field render", "Money and concurrency", "Limits and cost",
+    "System design",
 ]
 panel_lenses = {"**Data and state**", "**Time and copy**",
                 "**Money, concurrency and boundaries**", "**System design and intent**"}
@@ -2083,7 +2112,7 @@ for line in panel_body.splitlines():
     cells = [c.strip() for c in line.strip("|").split("|")]
     if len(cells) >= 3 and cells[0] in panel_lenses:
         panel_pass_cells.append(cells[1])
-ALL_CODE_REVIEW_PASSES = NINE_SEMANTIC_PASSES + [
+ALL_CODE_REVIEW_PASSES = TEN_SEMANTIC_PASSES + [
     "Intent", "Line by line", "Removed behaviour", "Callers and callees", "Security",
     "Data and concurrency", "Compatibility", "Failure handling", "Duplication",
     "Weight", "Root cause vs patch", "Project rules", "Tests", "Cross-boundary pass",

@@ -32,7 +32,7 @@ from review_tasks import (  # noqa: E402
 
 ids = [t.id for t in TASKS] + [t.id for t in REVIEW_TASKS]
 assert len(TASKS) == 10, f"expected 10 core tasks, got {len(TASKS)}"
-assert len(REVIEW_TASKS) == 16, f"expected 16 review tasks, got {len(REVIEW_TASKS)}"
+assert len(REVIEW_TASKS) == 20, f"expected 20 review tasks, got {len(REVIEW_TASKS)}"
 assert len(set(ids)) == len(ids), f"duplicate task ids: {ids}"
 assert all(t.complexity in ("important", "complex") for t in REVIEW_TASKS), \
     "panel/ single review tasks must use a complexity the panel protocol allows"

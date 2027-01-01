@@ -19,8 +19,32 @@ metadata:
 6. **Test hypotheses.** Support/refute with logs, tests, targeted experiments BEFORE changing code.
 7. **Implement the fix.** Smallest correct change; follow conventions.
 8. **Add regression test.** A test that would have failed before the fix.
-9. **Verify.** Run tests, typecheck, lint, build. Confirm reproduction no longer fails.
-10. **Report.** Root cause (with evidence), fix, verification evidence, regression coverage.
+9. **Classify the defect and record it in the defect ledger.** See below.
+10. **Verify.** Run tests, typecheck, lint, build. Confirm reproduction no longer fails.
+11. **Report.** Root cause (with evidence), fix, verification evidence, regression coverage, and the defect class and ledger action.
+
+## Defect ledger
+Every bug that reaches a user, production or an external reader is recorded in
+`knowledge/engineering/defect-ledger.md` in the Mide data directory. The ledger
+is the feedback loop that grows the review contract from real defects instead of
+guesses. Record one row in the same turn as the fix:
+
+`| date (UTC) | project | class | summary | found by | escape and action |`
+
+- **class** is the contract row that should have caught it: `data`, `state`,
+  `cardinality`, `time`, `copy`, `optional-field`, `money/concurrency`,
+  `limits`, `cost`, `system-design`, or `no row` when no row exists yet.
+- **found by**: review gate, test, CI, production, external reader.
+- **escape and action**: why it escaped (the missing or too-narrow row, the
+  untested boundary, the static check that was absent) and what changed as a
+  result: a contract row, a regression test, an eval scenario, or nothing with
+  the reason.
+- A class that already has a row is a gap in the row's width, the reviewer's
+  coverage or the tests. A class with no row is a proposal for a new row plus a
+  seeded eval scenario; do not add a row to the engine without a real defect
+  behind it.
+- The metric is escaped defects per project per month by class. Count the ledger
+  rows by class when reporting; do not estimate.
 
 ## Discipline
 - Do NOT patch based on the first hypothesis. Investigate first.
@@ -34,4 +58,5 @@ metadata:
 - [ ] Reproduction attempted (or gap documented)
 - [ ] Hypotheses tested before coding
 - [ ] Regression test added
+- [ ] Defect classified and recorded in `knowledge/engineering/defect-ledger.md`
 - [ ] Verified with deterministic tooling
